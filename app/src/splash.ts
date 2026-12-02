@@ -8,9 +8,6 @@ export function hideSplash() {
   const wait = Math.max(0, MIN_SHOWN_MS - (Date.now() - started));
   window.setTimeout(() => {
     el.classList.add('leaving');
-    window.setTimeout(() => {
-      clearInterval((window as unknown as { __splashTimer?: number }).__splashTimer);
-      el.remove();
-    }, 400);
+    window.setTimeout(() => el.remove(), 400);
   }, wait);
 }
