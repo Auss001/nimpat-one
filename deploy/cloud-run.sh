@@ -5,10 +5,11 @@
 #   PROJECT=my-project ./deploy/cloud-run.sh sql FILE   back up, then apply a data change such as deploy/data/*.sql
 #   PROJECT=my-project ./deploy/cloud-run.sh backup     copy the whole database to the backups bucket now
 #
-# Database: Cloud SQL (nimpat-one-pg, PostgreSQL 17, Belgium). From 14 to 21 November 2026 it ran on Neon's free plan
-# to save credits; on 21 November the owner moved it back (deploy/db-move.sh copied and checked every row).
-# DB=neon points every command at Neon again (secret nimpat-one-neon-database-url, the DIRECT address without
-# "-pooler"), only for a planned move back: copy the rows across with deploy/db-move.sh first.
+# Database: Neon's free plan (Frankfurt, secret nimpat-one-neon-database-url, the DIRECT address without "-pooler").
+# The owner moved it back there on 26 December 2026 to save Google credits (it was also on Neon 14 to 21 November, and
+# on Cloud SQL nimpat-one-pg in between). deploy/db-move.sh copied and checked every row.
+# DB=cloudsql points every command at Cloud SQL again, only for a planned move back while that instance still exists:
+# copy the rows across with deploy/db-move.sh first.
 # Backups (owner, 21 November 2026: cheapest plan, weekly): one copy of the whole database every Sunday 02:00 UTC
 # into the backups bucket (kept 30 days), plus one before every data change and before any release that changes the
 # tables (prisma/). Cloud SQL's own daily backups are switched off.
@@ -21,7 +22,7 @@ export MSYS2_ARG_CONV_EXCL="--args=;--add-volume-mount=;--set-env-vars=;--startu
 REGION="${REGION:-europe-west1}"
 SQL_INSTANCE=nimpat-one-pg
 SQL_TIER="${SQL_TIER:-db-f1-micro}"
-DB="${DB:-cloudsql}"
+DB="${DB:-neon}"
 case "$DB" in neon) DB_SECRET=nimpat-one-neon-database-url ;; cloudsql) DB_SECRET=nimpat-one-database-url ;; *) echo "DB must be neon or cloudsql"; exit 1 ;; esac
 BACKUPS="nimpat-one-backups-$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
