@@ -8,8 +8,8 @@
 # Database: Neon's free plan (Frankfurt, secret nimpat-one-neon-database-url, the DIRECT address without "-pooler").
 # The owner moved it back there on 26 December 2026 to save Google credits (it was also on Neon 14 to 21 November, and
 # on Cloud SQL nimpat-one-pg in between). deploy/db-move.sh copied and checked every row.
-# DB=cloudsql points every command at Cloud SQL again, only for a planned move back while that instance still exists:
-# copy the rows across with deploy/db-move.sh first.
+# The Cloud SQL instance was deleted that day. DB=cloudsql works only after creating a new one and copying the rows
+# across with deploy/db-move.sh.
 # Backups (owner, 21 November 2026: cheapest plan, weekly): one copy of the whole database every Sunday 02:00 UTC
 # into the backups bucket (kept 30 days), plus one before every data change and before any release that changes the
 # tables (prisma/). Cloud SQL's own daily backups are switched off.
