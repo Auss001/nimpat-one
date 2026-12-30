@@ -19,6 +19,12 @@ beforeAll(async () => {
   await h.stock('DEV-WATER-JAR', 1000);
   finance = await h.staff('FINANCE_OFFICER');
   officer = await h.staff('DEPARTMENT_STAFF', WDW);
+  // These guests pay on delivery, so switch it on here rather than rely on another test file having done it.
+  const admin = await h.admin();
+  await h.http.put(`${API}/admin/payment-settings/policies/${WDW}/ORDER`).set(admin.auth).send({ allowPaystack: true, allowPayOnDelivery: true, payOnDeliveryMaxOrderMinor: 10_000_000 }).expect(200);
+  for (const z of (await h.http.get(`${API}/admin/delivery/zones?division=${WDW}`).set(admin.auth).expect(200)).body) {
+    await h.http.patch(`${API}/admin/delivery/zones/${z.id}`).set(admin.auth).send({ payOnDeliveryEnabled: true }).expect(200);
+  }
 });
 afterAll(() => h.stop());
 
