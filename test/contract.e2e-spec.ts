@@ -133,6 +133,9 @@ describe('Customer API contract', () => {
 
   it('vehicles: listing, details, inquiry', async () => {
     const auth = customer.auth;
+    // Customers only see cars with a photo.
+    const car = await h.prisma.vehicle.findFirstOrThrow({ where: { status: 'AVAILABLE' } });
+    if (!(await h.prisma.vehicleImage.count({ where: { vehicleId: car.id } }))) await h.prisma.vehicleImage.create({ data: { vehicleId: car.id, url: '/media/test-car.webp' } });
     const list = await call('vehicles.list', 'get', '/vehicles?pageSize=5', { status: 200 });
     const v = list.data[0];
     expect(v).toEqual(expect.objectContaining({ id: expect.any(String), slug: expect.any(String), make: expect.any(String), model: expect.any(String), priceMinor: expect.any(Number) }));
@@ -153,7 +156,7 @@ describe('Customer API contract', () => {
     const slots = await call('spa.slots', 'get', `/spa/treatments/${t.id}/slots?date=${date}`, { status: 200 });
     expect(slots.slots[0]).toEqual(expect.objectContaining({ startsAt: expect.any(String), endsAt: expect.any(String), practitionerIds: expect.any(Array) }));
     const appt = await call('spa.book', 'post', '/spa/appointments', { auth, body: { treatmentId: t.id, startsAt: slots.slots[0].startsAt }, status: 201 });
-    expect(appt).toEqual(expect.objectContaining({ appointmentNumber: expect.any(String), status: 'PENDING', depositRequiredMinor: Number(t.depositMinor) }));
+    expect(appt).toEqual(expect.objectContaining({ appointmentNumber: expect.any(String), status: 'REQUESTED', depositRequiredMinor: Number(t.depositMinor) }));
     await call('spa.appointments', 'get', '/spa/appointments', { auth, status: 200 });
   });
 

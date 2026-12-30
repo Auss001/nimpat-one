@@ -61,7 +61,8 @@ export class AuthController {
     return this.auth.login(dto);
   }
 
-  @Public() @AuthThrottle()
+  // Only the general limit: a refresh token cannot be guessed, and many phones on one mobile network share an address.
+  @Public()
   @Post('refresh')
   @HttpCode(200)
   @ApiOkResponse({ type: TokenResponseDto })

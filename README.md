@@ -20,7 +20,7 @@ Antigravity customer app or the earlier `nimpat-one/` monorepo.
 | Framework | NestJS 11 (REST, URI versioning `/api/v1`) |
 | Database | PostgreSQL 17 + Prisma ORM 6 |
 | Docs | OpenAPI 3 / Swagger UI at `/api/docs` |
-| Payments | Paystack (test mode only, enforced) |
+| Payments | Paystack (test mode unless `PAYSTACK_MODE=live`, which only production accepts) |
 | Deploy | Docker → Google Cloud Run + Cloud SQL ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) |
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the original design, and
@@ -80,7 +80,7 @@ dashboard. Product photos are served by the API from `media/`.
 
 ### Paystack test mode
 
-1. Copy your **test** keys (`sk_test_…`, `pk_test_…`) from the Paystack dashboard into `.env`. The app refuses to start with live keys.
+1. Copy your **test** keys (`sk_test_…`, `pk_test_…`) from the Paystack dashboard into `.env`. The app refuses to start with live keys in test mode.
 2. To receive webhooks locally, expose port 4000 (for example with `ngrok http 4000`) and set the dashboard webhook URL to `https://<tunnel>/api/v1/payments/webhooks/paystack`.
 3. Without webhooks, the client can call `POST /api/v1/payments/verify/:reference` after checkout. The background reconciliation job also verifies open payments every 5 minutes.
 

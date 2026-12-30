@@ -1,6 +1,6 @@
 # Nimpat One backend: project status
 
-Updated 2026-11-06. Everything runs locally. Nothing is deployed, and DNS has not been touched.
+Updated 2026-12-30. The API, customer app and staff dashboard are live on Google Cloud Run, the database is on Neon, and Google has approved the Android app. The detail below was written on 2026-11-06, before launch, so check anything that matters against the code and `docs/DEPLOYMENT.md`.
 
 ## Confirmed working
 
@@ -71,11 +71,9 @@ The first commit is on `main`. **No remote, so nothing has been pushed.** Secret
 10. **Reversing a payment doesn't undo a confirmed order or booking.** Staff get a notification and must decide.
 11. **Dependency overrides:** `npm audit --omit=dev` reports 0 vulnerabilities, using package overrides for `multer` and `deepmerge-ts`. Remove them when NestJS and Prisma ship the fixes in the versions used here. Development tools were not audited.
 
-## Before the mobile apps can use the API
+## Mobile apps
 
-- The API runs only on this computer. The apps need a public HTTPS address, so hosting on Google Cloud comes first.
-- Paystack is in test mode, and emails and SMS only print to the server console.
-- There are no push notifications yet.
+- Paystack is still in test mode, so real cards are refused.
 - App stores restrict alcohol and medicines, so check their rules for these categories before submitting.
 
 ## Pharmacy limits

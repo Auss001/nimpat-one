@@ -190,17 +190,18 @@ describe('Water & Drinks commerce + Paystack', () => {
 
     const quote = await http.get(`${API}/carts/water-drinks-wines/quote?fulfilmentType=DELIVERY&addressId=${addressId}`).set(auth).expect(200);
     expect(quote.body.deliveryFeeMinor).toBe(150000);
-    expect(quote.body.totalMinor).toBe(650000);
+    expect(quote.body.taxMinor).toBe(37500); // 7.5% VAT on the items, not on delivery
+    expect(quote.body.totalMinor).toBe(687500);
 
     // Stale client total → rejected
     await http.post(`${API}/orders`).set(auth).send({ division: 'water-drinks-wines', fulfilmentType: 'DELIVERY', addressId, expectedTotalMinor: 1 }).expect(409);
 
     const key = `order-${Date.now()}`;
     const order = await http.post(`${API}/orders`).set(auth).set('Idempotency-Key', key)
-      .send({ division: 'water-drinks-wines', fulfilmentType: 'DELIVERY', addressId, expectedTotalMinor: 650000 }).expect(201);
+      .send({ division: 'water-drinks-wines', fulfilmentType: 'DELIVERY', addressId, expectedTotalMinor: 687500 }).expect(201);
     expect(order.body.status).toBe('PENDING');
     expect(order.body.paymentStatus).toBe('UNPAID');
-    expect(order.body.totalMinor).toBe(650000);
+    expect(order.body.totalMinor).toBe(687500);
     const again = await http.post(`${API}/orders`).set(auth).set('Idempotency-Key', key)
       .send({ division: 'water-drinks-wines', fulfilmentType: 'DELIVERY', addressId }).expect(201);
     expect(again.body.id).toBe(order.body.id);
@@ -209,8 +210,8 @@ describe('Water & Drinks commerce + Paystack', () => {
     expect(reserved.quantityReserved).toBe(before.quantityReserved + 2);
 
     const init = await http.post(`${API}/payments/initialize`).set(auth).send({ purpose: 'ORDER', payableId: order.body.id }).expect(201);
-    expect(init.body.amountMinor).toBe(650000);
-    expect(paystack.transactions.get(init.body.reference)?.amount).toBe(650000);
+    expect(init.body.amountMinor).toBe(687500);
+    expect(paystack.transactions.get(init.body.reference)?.amount).toBe(687500);
 
     // Not paid until verified
     expect((await prisma.order.findUnique({ where: { id: order.body.id } })).status).toBe('PENDING');
@@ -226,18 +227,18 @@ describe('Water & Drinks commerce + Paystack', () => {
     expect(after.quantityOnHand).toBe(before.quantityOnHand - 2);
     expect(after.quantityReserved).toBe(before.quantityReserved);
 
-    // Loyalty: ₦6,500 × 1 pt/₦100 = 65 points
+    // Loyalty: ₦6,875 × 1 pt/₦100 = 68 points
     const loyalty = await http.get(`${API}/loyalty/me`).set(auth).expect(200);
-    expect(loyalty.body.account.pointsBalance).toBe(65);
+    expect(loyalty.body.account.pointsBalance).toBe(68);
 
     // A replayed charge.success webhook does not double-fulfil
-    const payload = { event: 'charge.success', data: { id: 1, reference: init.body.reference, status: 'success', amount: 650000 } };
+    const payload = { event: 'charge.success', data: { id: 1, reference: init.body.reference, status: 'success', amount: 687500 } };
     await signedWebhook(payload).expect(200);
     const dup = await signedWebhook(payload).expect(200);
     expect(dup.body.duplicate).toBe(true);
     const final = await prisma.stockLevel.findUniqueOrThrow({ where: { id: before.id } });
     expect(final.quantityOnHand).toBe(after.quantityOnHand);
-    expect((await http.get(`${API}/loyalty/me`).set(auth)).body.account.pointsBalance).toBe(65);
+    expect((await http.get(`${API}/loyalty/me`).set(auth)).body.account.pointsBalance).toBe(68);
   });
 
   it('never sells more than is in stock under concurrent checkouts', async () => {
@@ -321,10 +322,10 @@ describe('Water & Drinks commerce + Paystack', () => {
     const refund = await http.post(`${API}/admin/payments/${init.body.paymentId}/refunds`).set('Authorization', `Bearer ${admin}`).send({ reason: 'Order cancelled' }).expect(201);
     expect(refund.body.status).toBe('PENDING');
 
-    await signedWebhook({ event: 'refund.processed', data: { id: Number(refund.body.providerRefundId), status: 'processed', reference: 'RF_a1b2c3d4e5', refund_reference: 'RF_a1b2c3d4e5', transaction_reference: init.body.reference, amount: 100000, currency: 'NGN' } }).expect(200);
+    await signedWebhook({ event: 'refund.processed', data: { id: Number(refund.body.providerRefundId), status: 'processed', reference: 'RF_a1b2c3d4e5', refund_reference: 'RF_a1b2c3d4e5', transaction_reference: init.body.reference, amount: 107500, currency: 'NGN' } }).expect(200);
     const payment = await prisma.payment.findUniqueOrThrow({ where: { id: init.body.paymentId } });
     expect(payment.refundStatus).toBe('REFUNDED');
-    expect(Number(payment.refundedMinor)).toBe(100000);
+    expect(Number(payment.refundedMinor)).toBe(107500); // the ₦1,000 jar and its VAT
     const refundedOrder = await prisma.order.findUnique({ where: { id: order.body.id } });
     expect(refundedOrder.status).toBe('CANCELLED');
     expect(refundedOrder.paymentStatus).toBe('REFUNDED');
@@ -353,7 +354,7 @@ describe('Luxury Apartments booking', () => {
 
     const quote = await http.get(`${API}/apartments/units/${unit.id}/quote?checkIn=${checkIn}&checkOut=${checkOut}&guests=2`).expect(200);
     expect(quote.body.nights).toBe(3);
-    expect(quote.body.totalMinor).toBe(3 * 5_000_000 + 1_000_000 + 2_000_000);
+    expect(quote.body.totalMinor).toBe(3 * 5_000_000 + 2_000_000); // nights and caution deposit; no cleaning fee since 10 November 2026
     expect(quote.body.available).toBe(true);
 
     // Two guests race for the same dates: exactly one hold succeeds.

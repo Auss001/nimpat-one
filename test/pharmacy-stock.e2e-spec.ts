@@ -86,13 +86,15 @@ describe('pharmacy approval', () => {
     await h.prisma.product.update({ where: { id: product.id }, data: { verificationNote: 'SECRET-NOTE' } });
     await review(product.id, { prescriptionStatus: 'NOT_REQUIRED', approved: true, purchaseEnabled: true }, pharmacist.auth).expect(200);
     await confirm(product.id, pharmacist.auth).expect(200);
+    // Approved but without a price, it stays hidden and cannot be bought.
+    await h.http.get(`${API}/catalog/products/${product.slug}`).expect(404);
+    await addToCart(product.variants[0].id).expect(404);
+    await h.http.patch(`${API}/admin/catalog/variants/${product.variants[0].id}`).set(pharmacist.auth).send({ unitPriceMinor: 150000 }).expect(200);
+    await h.http.patch(`${API}/admin/catalog/products/${product.id}`).set(pharmacist.auth).send({ listedAvailability: null }).expect(200); // use the stock count
     const res = await h.http.get(`${API}/catalog/products/${product.slug}`).expect(200);
     expect(JSON.stringify(res.body)).not.toContain('SECRET-NOTE');
     expect(res.body.variants[0].recordedStockQty).toBeUndefined();
     expect(res.body.variants[0].availableQuantity).toBe(0);
-    expect(res.body.variants[0].purchasable).toBe(false);
-    await addToCart(product.variants[0].id).expect(409);
-    await h.http.patch(`${API}/admin/catalog/variants/${product.variants[0].id}`).set(pharmacist.auth).send({ unitPriceMinor: 150000 }).expect(200);
     await addToCart(product.variants[0].id).expect(409); // Recorded stock is not usable stock.
     await h.stock(product.variants[0].sku, 5);
     await addToCart(product.variants[0].id).expect((r: { status: number }) => expect(r.status).toBeLessThan(300));
@@ -121,8 +123,8 @@ describe('pharmacy approval', () => {
   });
 
   it('takes a product off the customer API when approval is withdrawn', async () => {
-    const p = await newProduct(PHARMACY);
-    await review(p.id, { prescriptionStatus: 'NOT_REQUIRED', approved: true }, pharmacist.auth).expect(200);
+    const p = await newProduct(PHARMACY, 200000);
+    await review(p.id, { prescriptionStatus: 'NOT_REQUIRED', approved: true, purchaseEnabled: true }, pharmacist.auth).expect(200);
     await confirm(p.id, pharmacist.auth).expect(200);
     await h.http.get(`${API}/catalog/products/${p.slug}`).expect(200);
     await review(p.id, { prescriptionStatus: 'NOT_REQUIRED', approved: false }, pharmacist.auth).expect(200);

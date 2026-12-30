@@ -21,6 +21,8 @@ export class ApiError extends Error {
   }
 }
 
+const UNREACHABLE = 'We could not reach Nimpat One. Please check your connection and try again.';
+
 export function getSession(): Session | null {
   try {
     const raw = localStorage.getItem(KEY);
@@ -40,30 +42,55 @@ function saveSession(s: Session | null) {
   window.dispatchEvent(new Event('nimpat-session'));
 }
 
-let refreshing: Promise<boolean> | null = null;
+type Refreshed = 'ok' | 'ended' | 'unreachable';
+let refreshing: Promise<Refreshed> | null = null;
 
-async function refresh(): Promise<boolean> {
-  const s = getSession();
-  if (!s) return false;
-  refreshing ??= fetch(`${BASE}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken: s.refreshToken }),
-  })
-    .then(async (r) => {
-      if (!r.ok) return false;
+/**
+ * Swaps the refresh token for new ones. Each token works once, and using an old one signs the person out everywhere,
+ * so tabs take turns and a tab that waited uses the tokens another tab just fetched. Only a clear "no" from the
+ * server ends the session: a weak connection or a busy server does not.
+ */
+function refresh(usedToken: string): Promise<Refreshed> {
+  const run = async (): Promise<Refreshed> => {
+    const s = getSession();
+    if (!s) return 'ended';
+    if (s.accessToken !== usedToken) return 'ok';
+    try {
+      const r = await fetch(`${BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: s.refreshToken }),
+      });
+      if (r.status === 400 || r.status === 401 || r.status === 403) return 'ended';
+      if (!r.ok) return 'unreachable';
       const t = await r.json();
       saveSession({ ...s, accessToken: t.accessToken, refreshToken: t.refreshToken });
-      return true;
-    })
-    .catch(() => false)
-    .finally(() => (refreshing = null));
+      return 'ok';
+    } catch {
+      return 'unreachable';
+    }
+  };
+  refreshing ??= (async () => (navigator.locks ? navigator.locks.request(`${KEY}-refresh`, run) : run()))().finally(() => (refreshing = null));
   return refreshing;
+}
+
+/** Ends the session only if it is still the one the server refused. */
+function endIfCurrent(token: string) {
+  if (getSession()?.accessToken === token) saveSession(null);
+}
+
+/** fetch, with a clear message when there is no connection. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new ApiError(0, UNREACHABLE);
+  }
 }
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData; headers?: Record<string, string> } = {}, retry = true): Promise<T> {
   const s = getSession();
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await send(`${BASE}${path}`, {
     method: opts.method ?? 'GET',
     headers: {
       ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -72,10 +99,20 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     },
     body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
   });
-  if (res.status === 401 && retry && s && (await refresh())) return api<T>(path, opts, false);
-  if (res.status === 401 && s) saveSession(null);
+  // A wrong password when signing in says nothing about the session already open (for example a guest's basket).
+  if (res.status === 401 && s && path !== '/auth/login') {
+    const refreshed = retry ? await refresh(s.accessToken) : 'ended';
+    if (refreshed === 'ok') return api<T>(path, opts, false);
+    if (refreshed === 'unreachable') throw new ApiError(0, UNREACHABLE);
+    endIfCurrent(s.accessToken);
+  }
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    /* A non-JSON answer (a server error page) falls through to the general message below. */
+  }
   if (!res.ok) {
     const msg = Array.isArray(data?.message) ? data.message.join('; ') : data?.message ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, msg);

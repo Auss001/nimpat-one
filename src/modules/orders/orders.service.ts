@@ -370,7 +370,17 @@ export class OrdersService implements OnModuleInit, PayableHandler {
     } else if (allowed) {
       where.divisionId = { in: allowed };
     }
-    if (q.q) where.OR = [{ orderNumber: { contains: q.q.toUpperCase() } }, { user: { email: { contains: q.q.toLowerCase() } } }];
+    // Guests keep their real email and phone in the contact fields, so search those too.
+    if (q.q) {
+      const term = q.q.trim();
+      where.OR = [
+        { orderNumber: { contains: term.toUpperCase() } },
+        { user: { email: { contains: term, mode: 'insensitive' } } },
+        { user: { contactEmail: { contains: term, mode: 'insensitive' } } },
+        { user: { phone: { contains: term } } },
+        { user: { contactPhone: { contains: term } } },
+      ];
+    }
     return where;
   }
 

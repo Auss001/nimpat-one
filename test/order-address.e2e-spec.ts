@@ -44,7 +44,7 @@ describe('delivery address and pay in store', () => {
     const outskirts = await addressIn(c.auth, 'Kubwa', 'FCT');
     const moved = await h.http.patch(`${API}/orders/${first.id}/address`).set(c.auth).send({ addressId: outskirts }).expect(200);
     expect(moved.body.deliveryAddress.city).toBe('Kubwa');
-    expect(Number(moved.body.totalMinor)).toBe(Number(moved.body.subtotalMinor) + Number(moved.body.deliveryFeeMinor));
+    expect(Number(moved.body.totalMinor)).toBe(Number(moved.body.subtotalMinor) + Number(moved.body.taxMinor) + Number(moved.body.deliveryFeeMinor));
     const delivery = await h.prisma.delivery.findUniqueOrThrow({ where: { orderId: first.id } });
     expect(Number(delivery.feeMinor)).toBe(Number(moved.body.deliveryFeeMinor));
     expect((await options(c, first.id)).totalDueMinor).toBe(Number(moved.body.totalMinor));

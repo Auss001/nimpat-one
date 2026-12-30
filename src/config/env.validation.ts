@@ -45,6 +45,10 @@ export class EnvironmentVariables {
   @Transform(toBool) @IsBoolean()
   TRUST_PROXY = true;
 
+  /** Secret shared with the website's web server, so the API knows each visitor's own address. See common/client-ip.ts. */
+  @IsOptional() @IsString() @MinLength(32)
+  WEB_PROXY_KEY?: string;
+
   @IsString()
   DATABASE_URL!: string;
 

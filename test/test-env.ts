@@ -23,7 +23,8 @@ function testDbUrl(): string {
 }
 
 export const TEST_DB_URL = testDbUrl();
-export const MOCK_PAYSTACK_PORT = 4999;
+/** Set MOCK_PAYSTACK_PORT to run several groups of tests at once, each with its own database. */
+export const MOCK_PAYSTACK_PORT = Number(process.env.MOCK_PAYSTACK_PORT ?? 4999);
 export const TEST_PAYSTACK_SECRET = 'sk_test_e2e_mock_secret_not_a_real_key';
 
 /** Optional real Paystack TEST key (test/paystack-live.e2e-spec.ts). Live keys are refused. */

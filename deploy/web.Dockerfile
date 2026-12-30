@@ -14,5 +14,6 @@ RUN VITE_APP_URL=${VITE_APP_URL} npm run build
 FROM nginx:1.29-alpine
 COPY deploy/web.nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /web/dist /usr/share/nginx/html
-ENV PORT=8080
+# WEB_PROXY_KEY comes from Secret Manager on Cloud Run; empty means the API uses the connection's own address.
+ENV PORT=8080 WEB_PROXY_KEY=""
 EXPOSE 8080

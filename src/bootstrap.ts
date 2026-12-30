@@ -3,6 +3,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { join } from 'node:path';
+import { clientIpMiddleware } from './common/client-ip';
 import { AppConfig } from './config/app-config.service';
 import { photoRoot } from './modules/photos/photo-storage.service';
 
@@ -19,6 +20,7 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get(AppConfig);
 
   if (config.get('TRUST_PROXY')) app.set('trust proxy', 1);
+  app.use(clientIpMiddleware(config.get('WEB_PROXY_KEY')));
   app.disable('x-powered-by');
   app.use(
     helmet({
@@ -69,7 +71,7 @@ export function buildOpenApi(app: INestApplication): OpenAPIObject {
         '**Money** is always an integer in minor units (kobo): `150000` = ₦1,500.00.',
         '**Auth**: send `Authorization: Bearer <accessToken>`. Refresh with `/auth/refresh`.',
         '**Idempotency**: checkout, booking and payment-initialisation endpoints accept an `Idempotency-Key` header.',
-        '**Payments** run in Paystack test mode only.',
+        '**Payments** go through Paystack, in test or live mode as the server is set.',
       ].join('\n'),
     )
     .setVersion('1.0.0')

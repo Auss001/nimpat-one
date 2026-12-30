@@ -4,8 +4,8 @@ const MIN_SHOWN_MS = 1400;
 export function hideSplash() {
   const el = document.getElementById('splash');
   if (!el) return;
-  const started = (window as unknown as { __splashStarted?: number }).__splashStarted ?? Date.now();
-  const wait = Math.max(0, MIN_SHOWN_MS - (Date.now() - started));
+  // performance.now() counts from when the page opened, so index.html needs no script of its own (the site blocks those).
+  const wait = Math.max(0, MIN_SHOWN_MS - performance.now());
   window.setTimeout(() => {
     el.classList.add('leaving');
     window.setTimeout(() => el.remove(), 400);

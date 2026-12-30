@@ -47,11 +47,11 @@ describe('processing', () => {
     const served = await h.http.get(res.body.url).expect(200);
     expect(served.headers['content-type']).toBe('image/webp');
     const meta = await sharp(served.body).metadata();
-    expect([meta.width, meta.height, meta.format]).toEqual([1000, 1000, 'webp']);
+    expect([meta.width, meta.height, meta.format]).toEqual([1200, 1200, 'webp']);
     // The white margin is trimmed, so the product fills the frame.
     const { data, info } = await sharp(served.body).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     let first = -1;
-    for (let x = 0; x < info.width && first < 0; x++) if (data[(500 * info.width + x) * info.channels + 1] < 150) first = x;
+    for (let x = 0; x < info.width && first < 0; x++) if (data[(600 * info.width + x) * info.channels + 1] < 150) first = x;
     expect(first).toBeLessThan(120);
   });
 

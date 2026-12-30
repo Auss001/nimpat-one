@@ -56,6 +56,7 @@ describe('services by category and at home', () => {
   it('accepts hire purchase as a car enquiry type', async () => {
     const v = await h.prisma.vehicle.findFirst({ where: { status: 'AVAILABLE' } });
     if (!v) return;
+    if (!(await h.prisma.vehicleImage.count({ where: { vehicleId: v.id } }))) await h.prisma.vehicleImage.create({ data: { vehicleId: v.id, url: '/media/test-car.webp' } });
     const c = await h.customer();
     await h.http.post(`${API}/vehicles/${v.id}/inquiries`).set(c.auth)
       .send({ type: 'HIRE_PURCHASE', contactName: 'Hire Tester', contactEmail: 'hire@example.com', contactPhone: '+2348031234567' }).expect(201);

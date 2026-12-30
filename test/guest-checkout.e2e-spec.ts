@@ -78,6 +78,17 @@ describe('guest checkout', () => {
     await h.http.post(`${API}/auth/guest/upgrade`).set(auth).send({ password }).expect(400);
   });
 
+  it('lets staff find a guest order by the email or phone the guest gave', async () => {
+    const g = await startGuest();
+    const v = await h.prisma.productVariant.findUniqueOrThrow({ where: { sku: 'DEV-WATER-JAR' } });
+    await h.http.post(`${API}/carts/items`).set(g.auth).send({ variantId: v.id, quantity: 1 }).expect(201);
+    const addressId = await h.address(g.auth);
+    const order = (await h.http.post(`${API}/orders`).set(g.auth).send({ division: WDW, fulfilmentType: 'DELIVERY', addressId, paymentOption: 'PAY_ON_DELIVERY' }).expect(201)).body;
+    const staff = await h.admin();
+    const found = (await h.http.get(`${API}/admin/orders`).query({ q: g.email.toUpperCase() }).set(staff.auth).expect(200)).body;
+    expect(found.data.map((o: { id: string }) => o.id)).toEqual([order.id]);
+  });
+
   it('will not upgrade a guest onto an email someone has since registered', async () => {
     const g = await startGuest();
     await h.http.post(`${API}/auth/register`).send({ email: g.email, password: 'someone-else-pass-7', firstName: 'Other', lastName: 'Person' }).expect(201);

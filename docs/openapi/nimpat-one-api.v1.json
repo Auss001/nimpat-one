@@ -7349,7 +7349,7 @@
   },
   "info": {
     "title": "Nimpat One API",
-    "description": "Central REST API for Nimpat One — Nimpat Group of Companies, Nigeria.\n\n**Money** is always an integer in minor units (kobo): `150000` = ₦1,500.00.\n**Auth**: send `Authorization: Bearer <accessToken>`. Refresh with `/auth/refresh`.\n**Idempotency**: checkout, booking and payment-initialisation endpoints accept an `Idempotency-Key` header.\n**Payments** run in Paystack test mode only.",
+    "description": "Central REST API for Nimpat One — Nimpat Group of Companies, Nigeria.\n\n**Money** is always an integer in minor units (kobo): `150000` = ₦1,500.00.\n**Auth**: send `Authorization: Bearer <accessToken>`. Refresh with `/auth/refresh`.\n**Idempotency**: checkout, booking and payment-initialisation endpoints accept an `Idempotency-Key` header.\n**Payments** go through Paystack, in test or live mode as the server is set.",
     "version": "1.0.0",
     "contact": {}
   },

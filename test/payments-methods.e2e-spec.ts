@@ -279,13 +279,13 @@ describe('Pay at service location & deposits', () => {
     const t = await h.prisma.spaTreatment.findFirstOrThrow({ where: { slug: 'dev-sample-massage' } });
     const appt = await h.http.post(`${API}/spa/appointments`).set(c.auth)
       .send({ treatmentId: t.id, practitionerId: therapistId, startsAt: slot(10 + Math.floor(Math.random() * 200), 10) }).expect(201);
-    expect(appt.body.status).toBe('PENDING');
+    expect(appt.body.status).toBe('REQUESTED'); // a request until staff accept it or the deposit is confirmed
     expect(appt.body.depositRequiredMinor).toBe(Number(t.depositMinor));
 
     const col = await h.http.post(`${API}/admin/collections`).set(cashier.auth)
       .send({ purpose: 'SPA_APPOINTMENT', payableId: appt.body.id, method: 'CARD_TERMINAL', point: 'SERVICE_LOCATION', serviceLocationId: spaLocationId, amountMinor: Number(t.depositMinor), collectionReference: 'SLIP-77' }).expect(201);
     expect(col.body.note).toMatch(/no terminal integration/);
-    expect((await h.prisma.spaAppointment.findUnique({ where: { id: appt.body.id } })).status).toBe('PENDING');
+    expect((await h.prisma.spaAppointment.findUnique({ where: { id: appt.body.id } })).status).toBe('REQUESTED');
 
     await h.http.post(`${API}/admin/payments/${col.body.id}/confirm-funds`).set(finance.auth).send({ receivedAmountMinor: Number(t.depositMinor), verificationReference: `POS-SETTLE-${appt.body.id}` }).expect(200);
     const after = await h.prisma.spaAppointment.findUnique({ where: { id: appt.body.id } });
@@ -301,12 +301,13 @@ describe('Pay at service location & deposits', () => {
       .send({ purpose: 'ORDER', payableId: order.id, method: 'CASH', point: 'SERVICE_LOCATION', serviceLocationId: spaLocationId, amountMinor: 100 }).expect(400);
   });
 
-  it('spa appointment conflicts: one therapist cannot be double-booked', async () => {
+  it('two spa requests for one time are both taken, but a therapist is given to only one', async () => {
     const t = await h.prisma.spaTreatment.findFirstOrThrow({ where: { slug: 'dev-sample-massage' } });
     const startsAt = slot(250 + Math.floor(Math.random() * 100), 14);
     const [a, b] = [await h.customer(), await h.customer()];
     const res = await Promise.all([a, b].map((c) => h.http.post(`${API}/spa/appointments`).set(c.auth).send({ treatmentId: t.id, practitionerId: therapistId, startsAt })));
-    expect(res.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(res.map((r) => r.status)).toEqual([201, 201]);
+    expect(res.filter((r) => r.body.practitionerId === therapistId)).toHaveLength(1);
   });
 });
 
@@ -434,7 +435,7 @@ describe('Catalogue verification gate', () => {
     const sku = created.body.variants[0].sku;
     await h.stock(sku, 10);
     const c = await h.customer();
-    await h.http.post(`${API}/carts/items`).set(c.auth).send({ variantId: created.body.variants[0].id, quantity: 1 }).expect(409);
+    await h.http.post(`${API}/carts/items`).set(c.auth).send({ variantId: created.body.variants[0].id, quantity: 1 }).expect(404); // no photo and not confirmed: customers cannot see it
     const list = await h.http.get(`${API}/catalog/products?division=${WDW}&q=${encodeURIComponent(created.body.name)}`).expect(200);
     expect(list.body.data.map((p: any) => p.id)).not.toContain(created.body.id);
 

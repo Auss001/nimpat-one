@@ -220,19 +220,27 @@ release() {
   fi
   echo "== Paystack mode: $pay_mode"
 
+  # The key the website's server uses to tell the API each visitor's own address (src/common/client-ip.ts). Made once.
+  # The web services run as the project's default account, which gets this one secret and nothing else.
+  local web_key=nimpat-one-web-proxy-key
+  random 32 | secret "$web_key"
+  for m in "$SA" "$NUMBER-compute@developer.gserviceaccount.com"; do
+    gcloud secrets add-iam-policy-binding "$web_key" --member="serviceAccount:$m" --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
+  done
+
   echo "== deploying the API"
   gcloud run deploy nimpat-one-api --image="$REPO/api:$tag" --region="$REGION" --service-account="$SA" --allow-unauthenticated \
     "$addsql" --execution-environment=gen2 --memory=1Gi --cpu=1 --min-instances=0 --max-instances=5 --concurrency=40 --timeout=60 --cpu-boost \
     --add-volume=name=photos,type=cloud-storage,bucket="$PHOTOS" --add-volume-mount=volume=photos,mount-path=/data/photos \
     --add-volume=name=proofs,type=cloud-storage,bucket="$PROOFS" --add-volume-mount=volume=proofs,mount-path=/data/proofs \
     --set-env-vars="^|^NODE_ENV=production|TRUST_PROXY=true|JOBS_INPROCESS=false|PAYSTACK_MODE=$pay_mode|$mail|REQUIRE_VERIFIED_EMAIL_FOR_PAYMENT=false|PHOTO_STORAGE_DIR=/data/photos|PROOF_STORAGE_DIR=/data/proofs|APP_PUBLIC_URL=$APP_URL|ADMIN_PUBLIC_URL=$ADMIN_URL|PAYSTACK_CALLBACK_URL=$APP_URL/payments/callback|CORS_ORIGINS=$CORS_LIST|FCM_PROJECT_ID=$PROJECT" \
-    --set-secrets="DATABASE_URL=$DB_SECRET:latest,JWT_ACCESS_SECRET=nimpat-one-jwt-secret:latest,JOBS_TOKEN=nimpat-one-jobs-token:latest,PAYSTACK_SECRET_KEY=$pay_secret:latest$mail_secret" \
+    --set-secrets="DATABASE_URL=$DB_SECRET:latest,JWT_ACCESS_SECRET=nimpat-one-jwt-secret:latest,JOBS_TOKEN=nimpat-one-jobs-token:latest,PAYSTACK_SECRET_KEY=$pay_secret:latest,WEB_PROXY_KEY=$web_key:latest$mail_secret" \
     --startup-probe=httpGet.path=/health/ready,httpGet.port=8080,initialDelaySeconds=5,timeoutSeconds=5,periodSeconds=10,failureThreshold=12 --quiet
 
   echo "== deploying the customer app and dashboard"
   for s in app admin; do
     gcloud run deploy "nimpat-one-$s" --image="$REPO/$s:$tag" --region="$REGION" --allow-unauthenticated --memory=256Mi --cpu=1 --min-instances=0 --max-instances=5 --port=8080 \
-      --set-env-vars="API_ORIGIN=$RUN_API_URL,API_HOST=nimpat-one-api-$NUMBER.$REGION.run.app" --quiet
+      --set-env-vars="API_ORIGIN=$RUN_API_URL,API_HOST=nimpat-one-api-$NUMBER.$REGION.run.app" --set-secrets="WEB_PROXY_KEY=$web_key:latest" --quiet
   done
 
   echo "== scheduled jobs"
