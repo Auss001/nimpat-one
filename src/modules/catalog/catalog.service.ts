@@ -35,6 +35,9 @@ const PRICED_IF_PHARMACY: Prisma.ProductWhereInput = {
   OR: [{ division: { code: { not: DivisionCode.PHARMACY } } }, { variants: { some: { isActive: true, unitPriceMinor: { not: null } } } }],
 };
 
+/** Nimpat's own water brand, shown before other brands. */
+const OWN_BRAND = 'Venida';
+
 @Injectable()
 export class CatalogService {
   constructor(
@@ -64,20 +67,33 @@ export class CatalogService {
       ...(hidden.length ? { id: { notIn: hidden } } : {}),
       AND: [PRICED_IF_PHARMACY, SHOWN_PRODUCT],
     };
-    const [rows, total] = await this.prisma.$transaction([
+    // Our own Venida products come first, then everything else (owner, 30 December 2026). An explicit sort is left alone.
+    const ownFirst = !q.sort || q.sort === 'name';
+    const own: Prisma.ProductWhereInput = { AND: [where, { brand: { equals: OWN_BRAND, mode: 'insensitive' } }] };
+    const others: Prisma.ProductWhereInput = { AND: [where, { OR: [{ brand: null }, { brand: { not: OWN_BRAND, mode: 'insensitive' } }] }] };
+    const { skip, take } = pageArgs(q);
+    const find = (w: Prisma.ProductWhereInput, from: number, count: number) =>
       this.prisma.product.findMany({
-        where,
+        where: w,
         orderBy: this.sort(q.sort),
-        ...pageArgs(q),
+        skip: from,
+        take: count,
         include: {
           ...productInclude,
           images: { orderBy: { sortOrder: 'asc' }, take: 1 },
           variants: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { unitPriceMinor: 'asc' }] },
         },
-      }),
+      });
+    const [total, ownTotal] = await Promise.all([
       this.prisma.product.count({ where }),
+      ownFirst ? this.prisma.product.count({ where: own }) : 0,
     ]);
-    const data = await this.withAvailability(rows);
+    const ownTake = Math.min(take, Math.max(0, ownTotal - skip));
+    const [ownRows, otherRows] = await Promise.all([
+      ownTake ? find(own, skip, ownTake) : [],
+      take > ownTake ? find(ownFirst ? others : where, Math.max(0, skip - ownTotal), take - ownTake) : [],
+    ]);
+    const data = await this.withAvailability([...ownRows, ...otherRows]);
     return paginate(data.map((p) => publicProduct(p)), total, q);
   }
 
