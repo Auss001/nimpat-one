@@ -12,11 +12,16 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuthUser } from '../access/auth-user';
 import { P } from '../access/permissions';
 
+const CUSTOMER_SORTS = ['joined', 'name', 'email', 'points', 'orders', 'apartments'];
+
 class CustomerQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Name, email or phone' }) @IsOptional() @IsString() @Length(1, 120) q?: string;
   @ApiPropertyOptional({ enum: ['members', 'guests'], description: 'Royalty Members (account with a password) or guests (details only)' })
   @IsOptional() @IsIn(['members', 'guests']) kind?: 'members' | 'guests';
+  @ApiPropertyOptional({ enum: CUSTOMER_SORTS }) @IsOptional() @IsIn(CUSTOMER_SORTS) sort?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] }) @IsOptional() @IsIn(['asc', 'desc']) dir?: 'asc' | 'desc';
 }
+
 
 class CustomerFilterDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 120) q?: string;
@@ -29,6 +34,15 @@ class BulkCustomersDto {
   @ApiPropertyOptional({ description: 'Or: every customer matching this search (up to 1,000)' })
   @IsOptional() @IsBoolean() allMatching?: boolean;
   @ApiPropertyOptional({ type: CustomerFilterDto }) @IsOptional() @ValidateNested() @Type(() => CustomerFilterDto) filter?: CustomerFilterDto;
+}
+
+/** The customers list, sorted by one of its columns. */
+function customerSort(sort = 'joined', dir: 'asc' | 'desc' = 'desc'): Prisma.UserOrderByWithRelationInput[] {
+  const by: Record<string, Prisma.UserOrderByWithRelationInput> = {
+    joined: { createdAt: dir }, name: { customerProfile: { firstName: dir } }, email: { email: dir }, points: { loyaltyAccount: { pointsBalance: dir } },
+    orders: { orders: { _count: dir } }, apartments: { reservations: { _count: dir } },
+  };
+  return [by[sort] ?? by.joined, { createdAt: 'desc' }, { id: 'asc' }];
 }
 
 @Injectable()
@@ -72,7 +86,7 @@ export class AdminCustomersService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: customerSort(q.sort, q.dir),
         ...pageArgs(q),
         select: {
           id: true,
@@ -86,7 +100,7 @@ export class AdminCustomersService {
           createdAt: true,
           customerProfile: { select: { firstName: true, lastName: true } },
           loyaltyAccount: { select: { pointsBalance: true, lifetimeEarned: true, tier: true } },
-          _count: { select: { orders: true, reservations: true } },
+          _count: { select: { orders: { where: { archivedAt: null } }, reservations: { where: { deletedAt: null } } } },
         },
       }),
       this.prisma.user.count({ where }),
@@ -106,7 +120,7 @@ export class AdminCustomersService {
         email: true, isGuest: true, contactEmail: true, contactPhone: true, phone: true, status: true, emailVerifiedAt: true, createdAt: true,
         customerProfile: { select: { firstName: true, lastName: true } },
         loyaltyAccount: { select: { pointsBalance: true, tier: true } },
-        _count: { select: { orders: true, reservations: true } },
+        _count: { select: { orders: { where: { archivedAt: null } }, reservations: { where: { deletedAt: null } } } },
         orders: { where: { amountPaidMinor: { gt: 0 } }, select: { amountPaidMinor: true } },
       },
     });

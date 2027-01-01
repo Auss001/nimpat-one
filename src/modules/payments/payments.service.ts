@@ -32,6 +32,7 @@ import { NotificationsService, NotifyInput } from '../notifications/notification
 import { PayableContext, PAYABLE_COLUMN, payableIdOf, PayableRegistry } from './payable.registry';
 import { PaymentLedgerService, PaymentSummary } from './payment-ledger.service';
 import { PaymentPolicyService } from './payment-policy.service';
+import { paymentOrder, paymentSearch, realMoney } from './real-money';
 import { PaystackClient, PaystackError, PaystackRefund, PaystackTransaction } from './paystack.client';
 
 const OPEN_STATUSES: PaymentStatus[] = [PaymentStatus.INITIALIZED, PaymentStatus.PENDING];
@@ -175,6 +176,7 @@ export class PaymentsService {
         amountMinor: amount,
         currency: ctx.currency,
         idempotencyKey,
+        isTest: process.env.PAYSTACK_MODE !== 'live',
         metadata: { description: ctx.description, amountOption },
       } as Prisma.PaymentUncheckedCreateInput,
     });
@@ -610,6 +612,8 @@ export class PaymentsService {
   async adminList(user: AuthUser, q: AdminPaymentFilter) {
     const allowed = user.divisionFilter(P.paymentsRead);
     const where: Prisma.PaymentWhereInput = {
+      ...realMoney(),
+      ...paymentSearch(q.q),
       status: q.status,
       purpose: q.purpose,
       reference: q.reference,
@@ -628,7 +632,7 @@ export class PaymentsService {
     const [rows, total, sums] = await this.prisma.$transaction([
       this.prisma.payment.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: paymentOrder(q.sort, q.dir),
         ...pageArgs(q),
         include: {
           user: { select: { id: true, email: true, isGuest: true, contactEmail: true, contactPhone: true } },
@@ -749,6 +753,9 @@ export class PaymentsService {
 }
 
 export interface AdminPaymentFilter extends PaginationQueryDto {
+  q?: string;
+  sort?: string;
+  dir?: 'asc' | 'desc';
   status?: PaymentStatus;
   purpose?: PaymentPurpose;
   division?: string;

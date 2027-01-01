@@ -78,10 +78,6 @@ const CONDITION: Record<string, { label: string; color: string }> = {
   NOT_READY: { label: 'Not ready', color: '#d03b3b' },
 };
 
-interface Progress {
-  done: number;
-  total: number;
-}
 interface Report {
   scope: 'group' | 'divisions';
   holdings: { label: string; count: number }[];
@@ -89,7 +85,6 @@ interface Report {
   stock: { total: number; inStock: number; low: number; out: number; uncounted: number };
   records: { confirmed: number; total: number };
   revenue: { totalMinor: number; byDivision: { label: string; minor: number }[] };
-  launch: { prices: Progress; photos: Progress; stock: Progress; payments: { bankAccounts: number; serviceLocations: number } };
 }
 
 function AtAGlance({ r }: { r: Report }) {
@@ -161,48 +156,6 @@ const TILE_ACCESS: Record<string, { any: string[]; division?: string | string[] 
   '/retail': { any: ['catalog:manage'], division: 'retail-general-supplies' },
 };
 
-const pct = (p: Progress) => (p.total ? Math.floor((p.done / p.total) * 100) : 0);
-
-/** A progress ring for one launch step. */
-function Ring({ value }: { value: number }) {
-  const r = 20;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className="ring">
-      <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r={r} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="4" />
-        {value > 0 && <circle cx="24" cy="24" r={r} fill="none" stroke={value >= 100 ? '#3fd07a' : '#ff8a3d'} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(value / 100) * c} ${c}`} />}
-      </svg>
-      <span>{value}%</span>
-    </span>
-  );
-}
-
-function Runway({ r }: { r: Report }) {
-  const paid = (r.launch.payments.bankAccounts ? 1 : 0) + (r.launch.payments.serviceLocations ? 1 : 0);
-  const steps: { to: string; label: string; progress: Progress; note: string }[] = [
-    { to: '/data-check', label: 'Confirm', progress: { done: r.records.confirmed, total: r.records.total }, note: `${r.records.confirmed} of ${r.records.total}` },
-    { to: '/stock', label: 'Count stock', progress: r.launch.stock, note: `${r.launch.stock.done} of ${r.launch.stock.total}` },
-    { to: '/drinks', label: 'Set prices', progress: r.launch.prices, note: `${r.launch.prices.done} of ${r.launch.prices.total}` },
-    { to: '/drinks', label: 'Add photos', progress: r.launch.photos, note: `${r.launch.photos.done} of ${r.launch.photos.total}` },
-    { to: '/payment-settings', label: 'Payments', progress: { done: paid, total: 2 }, note: `${paid} of 2 set up` },
-  ];
-  const next = steps.findIndex((s) => pct(s.progress) < 100);
-  return (
-    <ol className="runway" aria-label="Steps before launch">
-      {steps.map((s, i) => (
-        <li key={s.label} className={i === next ? 'now' : ''}>
-          <Link to={s.to} aria-current={i === next ? 'step' : undefined}>
-            <Ring value={pct(s.progress)} />
-            <b>{s.label}</b>
-            <small>{s.note}</small>
-          </Link>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /** A photo tile that slowly moves through its pictures. Still when the viewer prefers less motion. */
 function WallTile({ to, images, big, label, tall, delay }: { to: string; images: string[]; big: string; label: string; tall?: boolean; delay: number }) {
   const [index, setIndex] = useState(0);
@@ -240,10 +193,11 @@ export function OverviewPage() {
 
   // The most urgent job leads the page.
   const lead = !c ? null
-    : c.awaitingVerification ? { title: 'Payments to verify', text: `${c.awaitingVerification} payment${c.awaitingVerification > 1 ? 's are' : ' is'} waiting for finance to check against bank or cash records.`, to: '/payments', cta: 'Review payments' }
+    : c.awaitingVerification ? { title: 'Payments to verify', text: `${c.awaitingVerification} payment${c.awaitingVerification > 1 ? 's are' : ' is'} waiting for finance to check against bank or cash records.`, to: '/payments?queue=transfers', cta: 'Review payments' }
+    : c.toPrepare ? { title: 'Orders to prepare', text: `${c.toPrepare} order${c.toPrepare > 1 ? 's are' : ' is'} accepted and waiting to be prepared.`, to: '/orders?status=ACCEPTED', cta: 'Open orders' }
     : c.unconfirmed ? { title: 'Confirm your catalogue', text: `${c.unconfirmed} records are waiting for company confirmation. Customers can only buy or book confirmed items.`, to: '/data-check', cta: 'Start confirming' }
     : (r?.stock.out ?? 0) > 0 ? { title: 'Add opening stock', text: `${r?.stock.out} items have no stock, so they cannot be ordered yet.`, to: '/stock', cta: 'Update stock' }
-    : { title: 'Nimpat One is ready', text: 'No urgent jobs right now.', to: '/orders', cta: 'See orders' };
+    : { title: 'All clear', text: 'No urgent jobs right now.', to: '/orders', cta: 'See orders' };
 
   return (
     <>
@@ -254,12 +208,10 @@ export function OverviewPage() {
             <section className="launch-panel">
               <div className="launch-kicker">
                 <span><strong>{hello()}.</strong> {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}</span>
-                {r && <span>Road to launch</span>}
               </div>
               <h1>{lead.title}</h1>
               <p>{lead.text}</p>
               <Link className="btn primary" to={lead.to}>{lead.cta} <ArrowRight size={16} /></Link>
-              {r && <Runway r={r} />}
             </section>
             <div className="wall">
               {can(TILE_ACCESS['/apartments']) && (
@@ -279,6 +231,13 @@ export function OverviewPage() {
             </div>
           </div>
 
+          <div className="strip">
+            <Link to="/orders?status=ACCEPTED"><span className="circle"><Wallet size={19} /></span><div><strong>{c.toPrepare} to prepare</strong><span>Orders</span></div></Link>
+            <Link to="/payments?queue=transfers"><span className="circle c1"><ShieldCheck size={19} /></span><div><strong>{c.awaitingVerification} awaiting</strong><span>Finance verification</span></div></Link>
+            <Link to="/data-check"><span className="circle c2"><ClipboardCheck size={19} /></span><div><strong>{c.unconfirmed} unconfirmed</strong><span>Catalogue records</span></div></Link>
+            <Link to="/delivery"><span className="circle"><Truck size={19} /></span><div><strong>{c.zones ? `${c.zones} zones set` : 'No zones yet'}</strong><span>Delivery areas and fees</span></div></Link>
+          </div>
+
           {r && <AtAGlance r={r} />}
 
           <div className="section-head">
@@ -294,13 +253,6 @@ export function OverviewPage() {
                 <span className="sub">{t.sub}</span>
               </Link>
             ))}
-          </div>
-
-          <div className="strip">
-            <Link to="/orders"><span className="circle"><Wallet size={19} /></span><div><strong>{c.toPrepare} to prepare</strong><span>Orders</span></div></Link>
-            <Link to="/payments"><span className="circle c1"><ShieldCheck size={19} /></span><div><strong>{c.awaitingVerification} awaiting</strong><span>Finance verification</span></div></Link>
-            <Link to="/data-check"><span className="circle c2"><ClipboardCheck size={19} /></span><div><strong>{c.unconfirmed} unconfirmed</strong><span>Catalogue records</span></div></Link>
-            <Link to="/delivery"><span className="circle"><Truck size={19} /></span><div><strong>{c.zones ? `${c.zones} zones set` : 'No zones yet'}</strong><span>Delivery areas and fees</span></div></Link>
           </div>
         </>
       )}

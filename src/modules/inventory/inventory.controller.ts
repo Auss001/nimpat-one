@@ -66,6 +66,7 @@ export class InventoryController {
     }
     const where: Prisma.StockLevelWhereInput = {
       locationId: q.locationId,
+      variant: { product: { deletedAt: null } },
       location: { isActive: true, ...(divisionIds ? { divisionId: { in: divisionIds } } : {}) },
     };
     const { rows, total } = await this.inventory.listLevels(where, pageArgs(q).skip, pageArgs(q).take);

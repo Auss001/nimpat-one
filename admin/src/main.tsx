@@ -1,35 +1,45 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell, Building2, CalendarCheck, CalendarClock, Car, ClipboardCheck, Clapperboard, Contact, Droplets, ExternalLink, History, Inbox, KeyRound, Landmark, LayoutDashboard, LogOut,
-  Megaphone, Package, Pill, Search, Settings2, ShoppingBag, Sparkles, Truck, Users, Wallet, type LucideIcon,
+  Megaphone, Menu, Package, Pill, Search, Settings2, ShoppingBag, Sparkles, Trash2, Truck, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { AccessProvider, useAccess, type Check } from './access';
 import { get, getSession, logout, post } from './api';
 import { Field, Modal, ToastProvider, useAction } from './components/ui';
 import { LoginPage } from './pages/Login';
-import { OverviewPage } from './pages/Overview';
-import { ProductsPage } from './pages/Products';
-import { StockPage } from './pages/Stock';
-import { ApartmentsPage } from './pages/Apartments';
-import { SpaPage } from './pages/Spa';
-import { VehiclesPage } from './pages/Vehicles';
-import { ServicesPage } from './pages/Services';
-import { OrdersPage } from './pages/Orders';
-import { ReservationsPage } from './pages/Reservations';
-import { BookingsPage } from './pages/Bookings';
-import { DeliveryPage } from './pages/Delivery';
-import { PaymentsPage } from './pages/Payments';
-import { PaymentSettingsPage } from './pages/PaymentSettings';
-import { DataCheckPage } from './pages/DataCheck';
-import { SetPasswordPage } from './pages/SetPassword';
-import { StaffPage } from './pages/Staff';
-import { RequestsPage } from './pages/Requests';
-import { CustomersPage } from './pages/Customers';
-import { ActivityPage } from './pages/Activity';
-import { HomePromosPage } from './pages/HomePromos';
 import './theme.css';
+
+// A tab left open during a release asks for a page file that no longer exists: reload once to get the new version.
+window.addEventListener('vite:preloadError', () => {
+  const last = Number(sessionStorage.getItem('nimpat-reloaded') ?? 0);
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem('nimpat-reloaded', String(Date.now()));
+  location.reload();
+});
+// Each page is fetched when it is first opened, so the dashboard itself opens quickly.
+const OverviewPage = lazy(() => import('./pages/Overview').then((m) => ({ default: m.OverviewPage })));
+const ProductsPage = lazy(() => import('./pages/Products').then((m) => ({ default: m.ProductsPage })));
+const StockPage = lazy(() => import('./pages/Stock').then((m) => ({ default: m.StockPage })));
+const ApartmentsPage = lazy(() => import('./pages/Apartments').then((m) => ({ default: m.ApartmentsPage })));
+const SpaPage = lazy(() => import('./pages/Spa').then((m) => ({ default: m.SpaPage })));
+const VehiclesPage = lazy(() => import('./pages/Vehicles').then((m) => ({ default: m.VehiclesPage })));
+const ServicesPage = lazy(() => import('./pages/Services').then((m) => ({ default: m.ServicesPage })));
+const OrdersPage = lazy(() => import('./pages/Orders').then((m) => ({ default: m.OrdersPage })));
+const ReservationsPage = lazy(() => import('./pages/Reservations').then((m) => ({ default: m.ReservationsPage })));
+const BookingsPage = lazy(() => import('./pages/Bookings').then((m) => ({ default: m.BookingsPage })));
+const DeliveryPage = lazy(() => import('./pages/Delivery').then((m) => ({ default: m.DeliveryPage })));
+const PaymentsPage = lazy(() => import('./pages/Payments').then((m) => ({ default: m.PaymentsPage })));
+const PaymentSettingsPage = lazy(() => import('./pages/PaymentSettings').then((m) => ({ default: m.PaymentSettingsPage })));
+const DataCheckPage = lazy(() => import('./pages/DataCheck').then((m) => ({ default: m.DataCheckPage })));
+const SetPasswordPage = lazy(() => import('./pages/SetPassword').then((m) => ({ default: m.SetPasswordPage })));
+const DeletedPage = lazy(() => import('./pages/Deleted').then((m) => ({ default: m.DeletedPage })));
+const StaffPage = lazy(() => import('./pages/Staff').then((m) => ({ default: m.StaffPage })));
+const RequestsPage = lazy(() => import('./pages/Requests').then((m) => ({ default: m.RequestsPage })));
+const CustomersPage = lazy(() => import('./pages/Customers').then((m) => ({ default: m.CustomersPage })));
+const ActivityPage = lazy(() => import('./pages/Activity').then((m) => ({ default: m.ActivityPage })));
+const HomePromosPage = lazy(() => import('./pages/HomePromos').then((m) => ({ default: m.HomePromosPage })));
 
 function useSession() {
   const [session, setSession] = useState(getSession());
@@ -59,7 +69,7 @@ const NAV: { group: string; items: [string, string, LucideIcon, Check?][] }[] = 
     ['/apartments', 'Apartments', Building2, { any: ['listings:manage'], division: 'luxury-apartments' }],
     ['/spa', 'Spa & Wellness', Sparkles, { any: ['listings:manage'], division: 'spa-wellness' }],
     ['/vehicles', 'Automobiles', Car, { any: ['listings:manage'], division: 'automobiles' }],
-    ['/services', 'Services & bookings', Clapperboard, { any: ['listings:manage'], division: ['spa-wellness', 'automobiles', 'transport-logistics', 'retail-general-supplies', 'media-events-rentals', 'real-estate-interior-design', 'entertainment', 'pharmacy-laboratory'] }],
+    ['/services', 'Services', Clapperboard, { any: ['listings:manage'], division: ['spa-wellness', 'automobiles', 'transport-logistics', 'retail-general-supplies', 'media-events-rentals', 'real-estate-interior-design', 'entertainment', 'pharmacy-laboratory'] }],
   ] },
   { group: 'Customer app', items: [
     ['/home-promos', 'Home promos', Megaphone, { any: ['divisions:manage'] }],
@@ -78,6 +88,7 @@ const NAV: { group: string; items: [string, string, LucideIcon, Check?][] }[] = 
   { group: 'Team and data', items: [
     ['/staff', 'Staff and managers', Users, { any: ['staff:manage', 'roles:assign'] }],
     ['/data-check', 'Data confirmation', ClipboardCheck, { any: ['records:verify', 'reports:read'] }],
+    ['/deleted', 'Recently deleted', Trash2, { any: ['orders:manage', 'bookings:manage', 'catalog:manage', 'listings:manage', 'inquiries:manage', 'quotations:manage', 'logistics:manage', 'deliveries:manage'] }],
     ['/activity', 'Activity log', History, { any: ['audit:read'] }],
   ] },
 ];
@@ -114,9 +125,59 @@ function ChangePassword({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Shell({ email }: { email: string }) {
+const FIND: { to: string; label: string; check: Check }[] = [
+  { to: '/orders', label: 'Orders', check: { any: ['orders:read'] } },
+  { to: '/customers', label: 'Customers', check: { any: ['customers:read'] } },
+  { to: '/payments', label: 'Payments', check: { any: ['payments:read'] } },
+  { to: '/drinks', label: 'Water, drinks & wines', check: { any: ['catalog:manage'], division: 'water-drinks-wines' } },
+  { to: '/retail', label: 'Retail & supplies', check: { any: ['catalog:manage'], division: 'retail-general-supplies' } },
+  { to: '/pharmacy', label: 'Pharmacy', check: { any: ['catalog:manage'], division: 'pharmacy-laboratory' } },
+];
+/** One search box for the whole dashboard: type, then choose where to look. Press / to jump to it. */
+function QuickSearch() {
   const navigate = useNavigate();
+  const { can } = useAccess();
+  const box = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(0);
+  const places = FIND.filter((f) => can(f.check));
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key === '/' && !(e.target as HTMLElement).closest('input, textarea, select')) { e.preventDefault(); box.current?.focus(); }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+  const go = (to?: string) => {
+    if (!q.trim() || !to) return;
+    navigate(`${to}?q=${encodeURIComponent(q.trim())}`);
+    setOpen(false);
+    box.current?.blur();
+  };
+  return (
+    <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); go(places[at]?.to); }}>
+      <Search size={17} aria-hidden="true" />
+      <input ref={box} aria-label="Search the dashboard" placeholder="Search orders, customers, products…" value={q}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); setAt(0); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setAt((at + 1) % places.length); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setAt((at - 1 + places.length) % places.length); }
+          if (e.key === 'Escape') setOpen(false);
+        }} />
+      {open && q.trim() && (
+        <div className="search-menu">
+          {places.map((f, i) => <button type="button" key={f.to} className={i === at ? 'on' : ''} onMouseEnter={() => setAt(i)} onMouseDown={(e) => { e.preventDefault(); go(f.to); }}><span>“{q.trim()}”</span> in {f.label}</button>)}
+        </div>
+      )}
+    </form>
+  );
+}
+
+function Shell({ email }: { email: string }) {
+  const { pathname, search } = useLocation();
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); }, [pathname]);
   const [changing, setChanging] = useState(false);
   const pending = usePendingVerifications();
   const { can } = useAccess();
@@ -124,17 +185,15 @@ function Shell({ email }: { email: string }) {
   return (
     <div className="frame">
       <header className="topbar">
+        <button className="icon-btn menu-btn" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Menu size={19} /></button>
         <Link to="/" className="logo">
           <img src="/nimpat-one-logo.webp" alt="Nimpat One" style={{ height: 34, width: 'auto' }} />
           <div><span>Admin dashboard</span></div>
         </Link>
-        <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); navigate(`/drinks?q=${encodeURIComponent(q.trim())}`); }}>
-          <Search size={17} aria-hidden="true" />
-          <input aria-label="Search products" placeholder="Search products by name, brand or SKU…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </form>
+        <QuickSearch />
         <div className="top-actions">
           <a href={import.meta.env.VITE_APP_URL ?? 'http://localhost:3002'} target="_blank" rel="noopener" className="icon-btn" aria-label="Open the customer app" title="Open the customer app"><ExternalLink size={18} /></a>
-          <Link to="/payments" className="icon-btn" aria-label={`${pending} payments awaiting verification`} title="Payments awaiting verification">
+          <Link to="/payments?queue=transfers" className="icon-btn" aria-label={`${pending} payments awaiting verification`} title="Payments awaiting verification">
             <Bell size={18} />
             {pending > 0 && <span className="badge">{pending}</span>}
           </Link>
@@ -144,7 +203,8 @@ function Shell({ email }: { email: string }) {
         </div>
       </header>
       <div className="shell">
-        <nav className="sidebar" aria-label="Main">
+        {menu && <div className="menu-shade" onClick={() => setMenu(false)} />}
+        <nav className={`sidebar${menu ? ' open' : ''}`} aria-label="Main">
           <div className="nav-title">Manage</div>
           {nav.map((g) => (
             <div key={g.group || 'top'}>
@@ -161,7 +221,7 @@ function Shell({ email }: { email: string }) {
           <div className="sidebar-foot" style={{ wordBreak: 'break-all' }}>{email}</div>
         </nav>
         <main className="main">
-          <Outlet />
+          <Suspense key={search} fallback={<div className="spinner">Loading…</div>}><Outlet /></Suspense>
           {changing && <ChangePassword onClose={() => setChanging(false)} />}
         </main>
       </div>
@@ -172,7 +232,7 @@ function Shell({ email }: { email: string }) {
 function App() {
   const session = useSession();
   const { pathname } = useLocation();
-  if (pathname === '/reset-password') return <SetPasswordPage />;
+  if (pathname === '/reset-password') return <Suspense fallback={null}><SetPasswordPage /></Suspense>;
   if (!session) return <LoginPage />;
   return (
     <AccessProvider key={session.email}>
@@ -198,6 +258,7 @@ function App() {
         <Route path="requests" element={<RequestsPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="home-promos" element={<HomePromosPage />} />
+        <Route path="deleted" element={<DeletedPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive notifications on this phone */
+        post: operations["Notifications_addDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/devices/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop notifications on this phone (on sign-out) */
+        post: operations["Notifications_removeDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -157,6 +191,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check out as a guest: name, email and phone, no password. Guests do not earn Royalty points */
+        post: operations["Auth_guest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/guest/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn the signed-in guest into a full account with a password, keeping their orders */
+        post: operations["Auth_upgradeGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -236,6 +304,23 @@ export interface paths {
         put?: never;
         /** Confirm an email address with the emailed token */
         post: operations["Auth_verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm my email address with the 6-digit code from the email */
+        post: operations["Auth_verifyEmailCode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -361,6 +446,41 @@ export interface paths {
         patch: operations["Users_updateProfile"];
         trace?: never;
     };
+    "/api/v1/me/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List what I have saved */
+        get: operations["Users_listFavorites"];
+        put?: never;
+        /** Save something. Saving it twice is harmless */
+        post: operations["Users_addFavorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/favorites/{kind}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove something I saved */
+        delete: operations["Users_removeFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/addresses": {
         parameters: {
             query?: never;
@@ -395,6 +515,788 @@ export interface paths {
         head?: never;
         /** Update a delivery address */
         patch: operations["Users_updateAddress"];
+        trace?: never;
+    };
+    "/api/v1/admin/customers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the customers matching the search as a spreadsheet (.csv) */
+        get: operations["AdminCustomers_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/customers/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete many customers (administrators only). Personal details are erased; financial records stay without a name. */
+        post: operations["AdminCustomers_bulkDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search customers */
+        get: operations["AdminCustomers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My order history */
+        get: operations["Orders_list"];
+        put?: never;
+        /** Check out my cart: prices, delivery and stock are computed and reserved on the server */
+        post: operations["Orders_checkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/checkout-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment options available for my cart (Paystack, bank transfer, pay on delivery, pay at pickup) and why any are unavailable */
+        get: operations["Orders_checkoutOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My order with status timeline, delivery and payments */
+        get: operations["Orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Deliver an unpaid order to another of your addresses, before it is sent out (the fee is worked out again) */
+        patch: operations["Orders_changeAddress"];
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an unpaid order (releases reserved stock) */
+        post: operations["Orders_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders for divisions you can access */
+        get: operations["AdminOrders_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the orders matching the filters as a spreadsheet (.csv) */
+        get: operations["AdminOrders_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete many orders. They leave every list and can be restored from Recently deleted; payment records are kept. */
+        post: operations["AdminOrders_bulkDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminOrders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Advance or cancel an order (fulfilment only — payment status is changed only by verified payments) */
+        patch: operations["AdminOrders_status"];
+        trace?: never;
+    };
+    "/api/v1/apartments/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search properties; pass checkIn/checkOut to see availability */
+        get: operations["Apartments_properties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartments/properties/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Property with its bookable units */
+        get: operations["Apartments_property"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartments/units/{unitId}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unavailable date ranges for a unit ([start, end) — end is the checkout day) */
+        get: operations["Apartments_calendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartments/units/{unitId}/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price breakdown (nightly × nights + caution deposit) and availability, for the whole unit or one room */
+        get: operations["Apartments_quote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartments/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My reservations */
+        get: operations["Apartments_mine"];
+        put?: never;
+        /** Hold dates for 15 minutes pending payment (purpose APARTMENT_RESERVATION) */
+        post: operations["Apartments_reserve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartments/reservations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Apartments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apartments/reservations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an unpaid hold */
+        post: operations["Apartments_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminApartments_properties"];
+        put?: never;
+        post: operations["AdminApartments_createProperty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/properties/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminApartments_updateProperty"];
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/properties/{id}/units": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminApartments_createUnit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/units/{unitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminApartments_updateUnit"];
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/units/{unitId}/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a room bookable on its own */
+        post: operations["AdminApartments_createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/rooms/{roomId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminApartments_updateRoom"];
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/units/{unitId}/blackouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block dates for maintenance or owner use */
+        post: operations["AdminApartments_blackout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminApartments_reservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/apartments/reservations/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Check in, complete or cancel a reservation */
+        patch: operations["AdminApartments_status"];
+        trace?: never;
+    };
+    "/api/v1/spa/treatments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Spa_treatments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spa/treatments/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Spa_treatment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spa/treatments/{id}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Available start times on a day (Africa/Lagos) */
+        get: operations["Spa_slots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spa/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Spa_mine"];
+        put?: never;
+        /** Book an appointment (deposit treatments are held pending payment) */
+        post: operations["Spa_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/spa/appointments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Spa_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/spa/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminSpa_appointments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/spa/appointments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminSpa_update"];
+        trace?: never;
+    };
+    "/api/v1/admin/spa/treatments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All treatments, including switched-off ones */
+        get: operations["AdminSpa_allTreatments"];
+        put?: never;
+        post: operations["AdminSpa_createTreatment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/spa/treatments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminSpa_updateTreatment"];
+        trace?: never;
+    };
+    "/api/v1/admin/spa/practitioners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminSpa_practitioners"];
+        put?: never;
+        post: operations["AdminSpa_createPractitioner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/spa/practitioners/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminSpa_updatePractitioner"];
+        trace?: never;
+    };
+    "/api/v1/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bookable services, optionally for one division */
+        get: operations["Services_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/services/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["Services_mine"];
+        put?: never;
+        /** Request a service booking */
+        post: operations["Services_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/services/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Services_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All services, rentals and listings, including switched-off ones */
+        get: operations["AdminServices_list"];
+        put?: never;
+        post: operations["AdminServices_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/services/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminServices_update"];
+        trace?: never;
+    };
+    "/api/v1/admin/services/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminServices_bookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/services/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Accept, price, schedule or close a booking */
+        patch: operations["AdminServices_updateBooking"];
         trace?: never;
     };
     "/api/v1/admin/users": {
@@ -616,6 +1518,91 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/catalog/price-list/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a price list (.xlsx or .csv) and show what would change. Nothing is saved */
+        post: operations["AdminCatalog_previewPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/catalog/details/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a sheet of product names and descriptions (by SKU) and show what would change. Nothing is saved */
+        post: operations["AdminCatalog_previewDetails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/catalog/details/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the ticked product names and descriptions */
+        post: operations["AdminCatalog_applyDetails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/catalog/price-list/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply the ticked rows of a previewed price list. Prices go live at once */
+        post: operations["AdminCatalog_applyPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/catalog/divisions/{division}/display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Hide or show this shop's out-of-stock items to customers */
+        patch: operations["AdminCatalog_setDisplay"];
         trace?: never;
     };
     "/api/v1/admin/catalog/products": {
@@ -871,6 +1858,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was deleted in the dashboard, newest first */
+        get: operations["Trash_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trash/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete one or many items of a kind. They leave every list at once and can be restored. */
+        post: operations["Trash_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trash/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put deleted items back as they were */
+        post: operations["Trash_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery/zones": {
         parameters: {
             query?: never;
@@ -880,6 +1918,23 @@ export interface paths {
         };
         /** Active delivery zones and fees for a division */
         get: operations["Delivery_zones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Abuja areas for the address form, with this shop's delivery fee for each */
+        get: operations["Delivery_areas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -916,6 +1971,23 @@ export interface paths {
         put?: never;
         /** Create a delivery zone with its fee */
         post: operations["AdminDelivery_createZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/delivery/abuja-rings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set this shop's Abuja fees in rings around Wuye (free, ₦5,000, ₦7,500, ₦10,000) */
+        post: operations["AdminDelivery_abujaRings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1040,125 +2112,6 @@ export interface paths {
         head?: never;
         /** Set the quantity of a cart line */
         patch: operations["Cart_set"];
-        trace?: never;
-    };
-    "/api/v1/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** My order history */
-        get: operations["Orders_list"];
-        put?: never;
-        /** Check out my cart: prices, delivery and stock are computed and reserved on the server */
-        post: operations["Orders_checkout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/orders/checkout-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Payment options available for my cart (Paystack, bank transfer, pay on delivery, pay at pickup) and why any are unavailable */
-        get: operations["Orders_checkoutOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/orders/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** My order with status timeline, delivery and payments */
-        get: operations["Orders_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/orders/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel an unpaid order (releases reserved stock) */
-        post: operations["Orders_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Orders for divisions you can access */
-        get: operations["AdminOrders_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/orders/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminOrders_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/orders/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Advance or cancel an order (fulfilment only — payment status is changed only by verified payments) */
-        patch: operations["AdminOrders_status"];
         trace?: never;
     };
     "/api/v1/payments/methods": {
@@ -1756,272 +2709,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/apartments/properties": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Search properties; pass checkIn/checkOut to see availability */
-        get: operations["Apartments_properties"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apartments/properties/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Property with its bookable units */
-        get: operations["Apartments_property"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apartments/units/{unitId}/calendar": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Unavailable date ranges for a unit ([start, end) — end is the checkout day) */
-        get: operations["Apartments_calendar"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apartments/units/{unitId}/quote": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Price breakdown (nightly × nights + cleaning + caution deposit) and availability, for the whole unit or one room */
-        get: operations["Apartments_quote"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apartments/reservations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** My reservations */
-        get: operations["Apartments_mine"];
-        put?: never;
-        /** Hold dates for 15 minutes pending payment (purpose APARTMENT_RESERVATION) */
-        post: operations["Apartments_reserve"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apartments/reservations/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["Apartments_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/apartments/reservations/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel an unpaid hold */
-        post: operations["Apartments_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/properties": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminApartments_properties"];
-        put?: never;
-        post: operations["AdminApartments_createProperty"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/properties/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminApartments_updateProperty"];
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/properties/{id}/units": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AdminApartments_createUnit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/units/{unitId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminApartments_updateUnit"];
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/units/{unitId}/rooms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Make a room bookable on its own */
-        post: operations["AdminApartments_createRoom"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/rooms/{roomId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminApartments_updateRoom"];
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/units/{unitId}/blackouts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Block dates for maintenance or owner use */
-        post: operations["AdminApartments_blackout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/reservations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminApartments_reservations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/apartments/reservations/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Check in, complete or cancel a reservation */
-        patch: operations["AdminApartments_status"];
-        trace?: never;
-    };
     "/api/v1/vehicles": {
         parameters: {
             query?: never;
@@ -2121,6 +2808,23 @@ export interface paths {
         patch: operations["AdminVehicles_update"];
         trace?: never;
     };
+    "/api/v1/admin/vehicles/details-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fill in car details (trim, transmission, fuel, colour, description, features) from a spreadsheet */
+        post: operations["AdminVehicles_importDetails"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/vehicles/inquiries/all": {
         parameters: {
             query?: never;
@@ -2152,301 +2856,6 @@ export interface paths {
         head?: never;
         /** Assign, schedule or close an inquiry (SCHEDULED approves a deposit hold) */
         patch: operations["AdminVehicles_updateInquiry"];
-        trace?: never;
-    };
-    "/api/v1/services": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bookable services, optionally for one division */
-        get: operations["Services_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/services/bookings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["Services_mine"];
-        put?: never;
-        /** Request a service booking */
-        post: operations["Services_book"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/services/bookings/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["Services_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/services": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** All services, rentals and listings, including switched-off ones */
-        get: operations["AdminServices_list"];
-        put?: never;
-        post: operations["AdminServices_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/services/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminServices_update"];
-        trace?: never;
-    };
-    "/api/v1/admin/services/bookings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminServices_bookings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/services/bookings/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Accept, price, schedule or close a booking */
-        patch: operations["AdminServices_updateBooking"];
-        trace?: never;
-    };
-    "/api/v1/spa/treatments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["Spa_treatments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/spa/treatments/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["Spa_treatment"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/spa/treatments/{id}/slots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Available start times on a day (Africa/Lagos) */
-        get: operations["Spa_slots"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/spa/appointments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["Spa_mine"];
-        put?: never;
-        /** Book an appointment (deposit treatments are held pending payment) */
-        post: operations["Spa_book"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/spa/appointments/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["Spa_cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/spa/appointments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminSpa_appointments"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/spa/appointments/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminSpa_update"];
-        trace?: never;
-    };
-    "/api/v1/admin/spa/treatments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** All treatments, including switched-off ones */
-        get: operations["AdminSpa_allTreatments"];
-        put?: never;
-        post: operations["AdminSpa_createTreatment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/spa/treatments/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminSpa_updateTreatment"];
-        trace?: never;
-    };
-    "/api/v1/admin/spa/practitioners": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminSpa_practitioners"];
-        put?: never;
-        post: operations["AdminSpa_createPractitioner"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/spa/practitioners/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["AdminSpa_updatePractitioner"];
         trace?: never;
     };
     "/api/v1/admin/photos/by-sku": {
@@ -2500,6 +2909,89 @@ export interface paths {
         head?: never;
         /** Make a photo the main one, or link it to a size or pack */
         patch: operations["Photos_update"];
+        trace?: never;
+    };
+    "/api/v1/home-slides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The promos and featured items showing on the home page now */
+        get: operations["HomeSlides_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/home-slides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every slide, including hidden and scheduled ones */
+        get: operations["AdminHomeSlides_list"];
+        put?: never;
+        post: operations["AdminHomeSlides_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/home-slides/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a slide picture. It is checked and stripped of hidden data, and never cropped */
+        post: operations["AdminHomeSlides_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/home-slides/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AdminHomeSlides_reorder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/home-slides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["AdminHomeSlides_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["AdminHomeSlides_update"];
         trace?: never;
     };
     "/api/v1/logistics/requests": {
@@ -2757,6 +3249,15 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Object: Record<string, never>;
+        PushDeviceDto: {
+            /** @description Firebase Cloud Messaging token from the phone app */
+            token: string;
+            /** @enum {string} */
+            platform: "android" | "ios";
+        };
+        RemovePushDeviceDto: {
+            token: string;
+        };
         RegisterDto: {
             /** @example ada@example.com */
             email: string;
@@ -2767,12 +3268,31 @@ export interface components {
             /** @example Okafor */
             lastName: string;
             /**
-             * @description Nigerian mobile number in E.164 format
+             * @description Phone number: local Nigerian (0803…) or international (+44…)
              * @example +2348031234567
              */
             phone?: string;
             /** @default false */
             marketingOptIn: boolean;
+        };
+        GuestDto: {
+            /**
+             * @description For receipts and order updates
+             * @example ada@example.com
+             */
+            email: string;
+            /** @example Ada */
+            firstName: string;
+            /** @example Okafor */
+            lastName: string;
+            /**
+             * @description Phone number: local Nigerian (0803…) or international (+44…), for delivery
+             * @example +2348031234567
+             */
+            phone: string;
+        };
+        UpgradeGuestDto: {
+            password: string;
         };
         LoginDto: {
             email: string;
@@ -2792,6 +3312,10 @@ export interface components {
         VerifyEmailDto: {
             token: string;
         };
+        VerifyEmailCodeDto: {
+            /** @example 123456 */
+            code: string;
+        };
         EmailOnlyDto: {
             email: string;
         };
@@ -2804,8 +3328,8 @@ export interface components {
             newPassword: string;
         };
         DeleteAccountDto: {
-            /** @description The account password, to confirm it is really the owner */
-            password: string;
+            /** @description The account password, to confirm it is really the owner. Guests have none. */
+            password?: string;
         };
         UpdateProfileDto: {
             firstName?: string;
@@ -2815,6 +3339,12 @@ export interface components {
             /** @example 1990-04-12 */
             dateOfBirth?: string;
             marketingOptIn?: boolean;
+        };
+        FavoriteDto: {
+            /** @enum {string} */
+            kind: "PRODUCT" | "PROPERTY" | "VEHICLE" | "TREATMENT";
+            /** @example moet-imperial */
+            slug: string;
         };
         CreateAddressDto: {
             /** @example Home */
@@ -2854,247 +3384,17 @@ export interface components {
             longitude?: number;
             isDefault?: boolean;
         };
-        CreateStaffDto: {
-            email: string;
-            firstName: string;
-            lastName: string;
-            /** @example NIM-00123 */
-            employeeNumber: string;
-            jobTitle?: string;
-            departmentId?: string;
+        CustomerFilterDto: {
+            q?: string;
             /** @enum {string} */
-            role: "SUPER_ADMIN" | "GROUP_MANAGEMENT" | "FINANCE_OFFICER" | "DEPARTMENT_MANAGER" | "DEPARTMENT_STAFF" | "CUSTOMER_SUPPORT" | "CUSTOMER" | "PHARMACIST";
-            /** @description Required for division-scoped roles */
-            divisionId?: string;
+            kind?: "members" | "guests";
         };
-        AssignRoleDto: {
-            /** @enum {string} */
-            role: "SUPER_ADMIN" | "GROUP_MANAGEMENT" | "FINANCE_OFFICER" | "DEPARTMENT_MANAGER" | "DEPARTMENT_STAFF" | "CUSTOMER_SUPPORT" | "CUSTOMER" | "PHARMACIST";
-            /** @description Required for division-scoped roles */
-            divisionId?: string;
-        };
-        UpdateUserStatusDto: {
-            /** @enum {string} */
-            status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
-            reason?: string;
-        };
-        VariantInputDto: {
-            /** @example WDW-TW-75CL-12 */
-            sku: string;
-            /** @example Pack of 12 x 75cl */
-            name: string;
-            /**
-             * @description Price in kobo. Null or left out means not published; it is never zero for that.
-             * @example 250000
-             */
-            unitPriceMinor?: Record<string, never> | null;
-            /** @description Original price in kobo for strike-through display */
-            compareAtPriceMinor?: number;
-            /** @default 1 */
-            unitsPerPack: number;
-            weightGrams?: number;
-            /** @default 1 */
-            minOrderQty: number;
-            maxOrderQty?: number;
-            /** @default true */
-            isActive: boolean;
-            sortOrder?: number;
-        };
-        ImageInputDto: {
-            /** @example /media/assets/drinks-stock-1.jpg */
-            url: string;
-            altText?: string;
-            sortOrder?: number;
-        };
-        CreateProductDto: {
-            /** @description Division id, slug or code */
-            division: string;
-            categoryId?: string;
-            name: string;
-            slug: string;
-            description?: string;
-            brand?: string;
-            /**
-             * @default DRAFT
-             * @enum {string}
-             */
-            status: "DRAFT" | "ACTIVE" | "ARCHIVED";
-            /** @default true */
-            isDeliverable: boolean;
-            /**
-             * @description Alcoholic products (18+)
-             * @default false
-             */
-            isAgeRestricted: boolean;
-            /**
-             * @description Availability shown when there is no live count
-             * @enum {string|null}
-             */
-            listedAvailability?: "IN_STOCK" | "OUT_OF_STOCK" | null;
-            /** @description False until staff confirm the item can really be supplied */
-            purchaseEnabled?: boolean;
-            variants?: components["schemas"]["VariantInputDto"][];
-            images?: components["schemas"]["ImageInputDto"][];
-        };
-        UpdateProductDto: {
-            categoryId?: string;
-            name?: string;
-            slug?: string;
-            description?: string;
-            brand?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
-            isDeliverable?: boolean;
-            isAgeRestricted?: boolean;
-            /** @enum {string|null} */
-            listedAvailability?: "IN_STOCK" | "OUT_OF_STOCK" | null;
-            purchaseEnabled?: boolean;
-        };
-        BulkProductsDto: {
-            ids: string[];
-            /**
-             * @description PUBLISH confirms the products and puts them on sale, so customers can see them
-             * @enum {string}
-             */
-            action: "PUBLISH" | "UNPUBLISH" | "ARCHIVE" | "RESTORE" | "ALLOW_PURCHASE" | "BLOCK_PURCHASE" | "MARK_IN_STOCK" | "MARK_OUT_OF_STOCK" | "USE_LIVE_COUNT" | "PHARMACY_APPROVE";
-            /**
-             * @description Required for PHARMACY_APPROVE
-             * @enum {string}
-             */
-            prescriptionStatus?: "NOT_REVIEWED" | "NOT_REQUIRED" | "REQUIRED" | "RESTRICTED";
-        };
-        PharmacyReviewDto: {
-            /** @enum {string} */
-            prescriptionStatus: "NOT_REVIEWED" | "NOT_REQUIRED" | "REQUIRED" | "RESTRICTED";
-            /** @description The pharmacist has checked the details and photo against the real product */
-            approved: boolean;
-            description?: string;
-            /** @description Current availability has been verified, so it may be bought */
-            purchaseEnabled?: boolean;
-        };
-        UpdateVariantDto: {
-            /** @example WDW-TW-75CL-12 */
-            sku?: string;
-            /** @example Pack of 12 x 75cl */
-            name?: string;
-            /**
-             * @description Price in kobo. Null or left out means not published; it is never zero for that.
-             * @example 250000
-             */
-            unitPriceMinor?: Record<string, never> | null;
-            /** @description Original price in kobo for strike-through display */
-            compareAtPriceMinor?: number;
-            /** @default 1 */
-            unitsPerPack: number;
-            weightGrams?: number;
-            /** @default 1 */
-            minOrderQty: number;
-            maxOrderQty?: number;
-            /** @default true */
-            isActive: boolean;
-            sortOrder?: number;
-        };
-        CreateCategoryDto: {
-            /** @description Division id, slug or code */
-            division: string;
-            /** @example Table Water */
-            name: string;
-            /** @example table-water */
-            slug: string;
-            description?: string;
-            parentId?: string;
-            sortOrder?: number;
-            isActive?: boolean;
-        };
-        UpdateCategoryDto: {
-            /** @description Division id, slug or code */
-            division?: string;
-            /** @example Table Water */
-            name?: string;
-            /** @example table-water */
-            slug?: string;
-            description?: string;
-            parentId?: string;
-            sortOrder?: number;
-            isActive?: boolean;
-        };
-        AdjustStockDto: {
-            variantId: string;
-            locationId: string;
-            /**
-             * @description Signed change to quantity on hand
-             * @example 24
-             */
-            delta: number;
-            /** @enum {string} */
-            type: "RECEIPT" | "ADJUSTMENT" | "RETURN";
-            /** @example Weekly delivery from plant */
-            reason: string;
-        };
-        UpdateLevelDto: {
-            reorderLevel: number;
-        };
-        CreateLocationDto: {
-            /** @description Division id, slug or code */
-            division: string;
-            /** @example WDW-ABJ-01 */
-            code: string;
-            name: string;
-            city?: string;
-            state?: string;
-            isDefault?: boolean;
-        };
-        CreateZoneDto: {
-            /** @example water-drinks-wines */
-            division: string;
-            /** @example Abuja Central */
-            name: string;
-            /** @example FCT */
-            state: string;
-            /** @description Cities covered; empty = whole state */
-            cities?: string[];
-            /** @description Fee in kobo */
-            feeMinor: number;
-            /** @description Free delivery when subtotal ≥ this (kobo) */
-            freeAboveMinor?: number;
-            estimatedHours?: number;
-            isActive?: boolean;
-            /** @description Allow pay on delivery in this zone (the division payment policy must allow it too) */
-            payOnDeliveryEnabled?: boolean;
-        };
-        UpdateZoneDto: {
-            /** @example water-drinks-wines */
-            division?: string;
-            /** @example Abuja Central */
-            name?: string;
-            /** @example FCT */
-            state?: string;
-            /** @description Cities covered; empty = whole state */
-            cities?: string[];
-            /** @description Fee in kobo */
-            feeMinor?: number;
-            /** @description Free delivery when subtotal ≥ this (kobo) */
-            freeAboveMinor?: number;
-            estimatedHours?: number;
-            isActive?: boolean;
-            /** @description Allow pay on delivery in this zone (the division payment policy must allow it too) */
-            payOnDeliveryEnabled?: boolean;
-        };
-        UpdateDeliveryDto: {
-            /** @enum {string} */
-            status?: "PENDING" | "SCHEDULED" | "DISPATCHED" | "DELIVERED" | "FAILED" | "RETURNED" | "CANCELLED";
-            assignedToId?: string;
-            scheduledFor?: string;
-            failureReason?: string;
-        };
-        AddCartItemDto: {
-            variantId: string;
-            /** @example 2 */
-            quantity: number;
-        };
-        SetQuantityDto: {
-            /** @description 0 removes the item */
-            quantity: number;
+        BulkCustomersDto: {
+            /** @description The customers picked in the list */
+            ids?: string[];
+            /** @description Or: every customer matching this search (up to 1,000) */
+            allMatching?: boolean;
+            filter?: components["schemas"]["CustomerFilterDto"];
         };
         CheckoutDto: {
             /**
@@ -3116,177 +3416,46 @@ export interface components {
             /** @description Total (kobo) the customer saw; checkout fails with 409 if the server total differs */
             expectedTotalMinor?: number;
         };
+        ChangeOrderAddressDto: {
+            /** @description One of your saved addresses */
+            addressId: string;
+        };
+        OrderFilterDto: {
+            /** @enum {string} */
+            status?: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+            division?: string;
+            /** @enum {string} */
+            paymentStatus?: "UNPAID" | "AWAITING_VERIFICATION" | "PARTIALLY_PAID" | "PAID" | "REFUNDED" | "FAILED";
+            /** @enum {string} */
+            paymentOption?: "PAYSTACK" | "BANK_TRANSFER" | "PAY_ON_DELIVERY" | "PAY_AT_LOCATION";
+            q?: string;
+        };
+        BulkOrdersDto: {
+            ids?: string[];
+            /** @description Or: every order matching this filter (up to 1,000) */
+            allMatching?: boolean;
+            filter?: components["schemas"]["OrderFilterDto"];
+        };
         UpdateOrderStatusDto: {
             /** @enum {string} */
             status: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
             note?: string;
         };
-        InitializePaymentDto: {
-            /**
-             * @example ORDER
-             * @enum {string}
-             */
-            purpose: "ORDER" | "APARTMENT_RESERVATION" | "SERVICE_BOOKING" | "SPA_APPOINTMENT" | "VEHICLE_DEPOSIT" | "LOGISTICS_REQUEST" | "QUOTATION";
-            /** @description Id of the order / reservation / booking being paid for */
-            payableId: string;
-            /**
-             * @description BALANCE = everything still owed; DEPOSIT = only the required deposit
-             * @default BALANCE
-             * @enum {string}
-             */
-            amountOption: "BALANCE" | "DEPOSIT" | "FULL";
-        };
-        TransferNoticeDto: {
-            /** @example Ada Okafor */
-            payerName: string;
-            transferredAt?: string;
-            /** @description Amount the customer says they sent (kobo). Verification uses the bank record, not this. */
-            amountMinor?: number;
-            /** @description Bank session ID / reference shown on the customer’s receipt */
-            customerReference?: string;
-        };
-        ConfirmFundsDto: {
-            /** @description Amount actually received, from the trusted record (kobo) */
-            receivedAmountMinor: number;
-            /** @description Bank statement line / cash book reference. Bank references can be used once. */
-            verificationReference: string;
-            receivedAt?: string;
-            note?: string;
-        };
-        ReasonDto: {
-            reason: string;
-        };
-        NoteDto: {
-            note: string;
-        };
-        ReconcileDto: {
-            /** @description Bank settlement / banking-slip reference */
-            settlementReference: string;
-            note?: string;
-        };
-        RefundDto: {
-            /** @description Amount in kobo; omit for a full refund */
-            amountMinor?: number;
-            reason: string;
-        };
-        RecordCollectionDto: {
-            /**
-             * @example ORDER
-             * @enum {string}
-             */
-            purpose: "ORDER" | "APARTMENT_RESERVATION" | "SERVICE_BOOKING" | "SPA_APPOINTMENT" | "VEHICLE_DEPOSIT" | "LOGISTICS_REQUEST" | "QUOTATION";
-            /** @description Id of the order / reservation / booking being paid for */
-            payableId: string;
-            /** @enum {string} */
-            method: "CASH" | "BANK_TRANSFER" | "CARD_TERMINAL";
-            /** @enum {string} */
-            point: "DELIVERY" | "SERVICE_LOCATION";
-            /** @description Required for SERVICE_LOCATION */
-            serviceLocationId?: string;
-            /** @description Amount collected in kobo */
-            amountMinor: number;
-            collectedAt?: string;
-            /** @description Customer transfer reference, terminal slip number… */
-            collectionReference?: string;
-            note?: string;
-        };
-        BankAccountDto: {
-            /** @description Division slug/code; omit for the group-wide default account */
-            division?: string;
-            /** @example Water, Drinks & Wines collections */
-            label: string;
-            /** @example Example Bank Plc */
-            bankName: string;
-            /** @example Nimpat Group Ltd */
-            accountName: string;
-            /**
-             * @description 10-digit NUBAN
-             * @example 0123456789
-             */
-            accountNumber: string;
-            isActive?: boolean;
-        };
-        UpdateBankAccountDto: {
-            /** @description Division slug/code; omit for the group-wide default account */
-            division?: string;
-            /** @example Water, Drinks & Wines collections */
-            label?: string;
-            /** @example Example Bank Plc */
-            bankName?: string;
-            /** @example Nimpat Group Ltd */
-            accountName?: string;
-            /**
-             * @description 10-digit NUBAN
-             * @example 0123456789
-             */
-            accountNumber?: string;
-            isActive?: boolean;
-        };
-        ServiceLocationDto: {
-            /** @example spa-wellness */
-            division: string;
-            /** @example SPA-WUYE */
-            code: string;
-            name: string;
-            addressLine: string;
-            city: string;
-            state: string;
-            acceptsCash?: boolean;
-            acceptsBankTransfer?: boolean;
-            /** @description Card terminal payments are recorded manually; no terminal integration exists */
-            acceptsCardTerminal?: boolean;
-            isActive?: boolean;
-        };
-        UpdateServiceLocationDto: {
-            /** @example spa-wellness */
-            division?: string;
-            /** @example SPA-WUYE */
-            code?: string;
-            name?: string;
-            addressLine?: string;
-            city?: string;
-            state?: string;
-            acceptsCash?: boolean;
-            acceptsBankTransfer?: boolean;
-            /** @description Card terminal payments are recorded manually; no terminal integration exists */
-            acceptsCardTerminal?: boolean;
-            isActive?: boolean;
-        };
-        PaymentPolicyDto: {
-            allowPaystack?: boolean;
-            allowBankTransfer?: boolean;
-            /** @description Product orders only */
-            allowPayOnDelivery?: boolean;
-            allowPayAtLocation?: boolean;
-            payOnDeliveryMinOrderMinor?: Record<string, never> | null;
-            payOnDeliveryMaxOrderMinor?: Record<string, never> | null;
-            /** @enum {string} */
-            depositType?: "NONE" | "PERCENT" | "FIXED";
-            /** @description Basis points: 3000 = 30% */
-            depositPercentBps?: Record<string, never> | null;
-            depositFixedMinor?: Record<string, never> | null;
-            /** @enum {string} */
-            confirmationRule?: "FULL_PAYMENT" | "DEPOSIT_VERIFIED" | "STAFF_APPROVAL";
-            bankTransferWindowHours?: number;
-        };
-        AdjustPointsDto: {
-            /**
-             * @description Signed number of points
-             * @example 500
-             */
-            points: number;
-            reason: string;
-        };
         CreateReservationDto: {
             unitId: string;
             /** @description Book one room; leave out to book the whole unit */
             roomId?: string;
+            /** @description Book several rooms of the unit together, paid as one */
+            roomIds?: string[];
             /** @example 2026-12-20 */
             checkIn: string;
             /** @example 2026-12-23 */
             checkOut: string;
-            /** @example 2 */
-            guests: number;
+            /**
+             * @description Defaults to what the flat or rooms sleep
+             * @example 2
+             */
+            guests?: number;
             guestNote?: string;
         };
         CancelReservationDto: {
@@ -3443,9 +3612,601 @@ export interface components {
             status: "CHECKED_IN" | "COMPLETED" | "CANCELLED";
             note?: string;
         };
+        BookAppointmentDto: {
+            treatmentId: string;
+            /** @example 2026-12-05T10:00:00+01:00 */
+            startsAt: string;
+            /** @description Leave empty for any available therapist */
+            practitionerId?: string;
+            customerNote?: string;
+            /** @description Have the therapist come to you (treatments offered at home only) */
+            atHome?: boolean;
+            /** @description One of your saved addresses, for a home visit */
+            addressId?: string;
+        };
+        UpdateAppointmentDto: {
+            /** @enum {string} */
+            status: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+        };
+        CreateTreatmentDto: {
+            name: string;
+            slug: string;
+            description?: string;
+            /** @example Massage */
+            category?: string;
+            /** @example 60 */
+            durationMinutes: number;
+            /** @description kobo */
+            priceMinor: number;
+            /** @description Online deposit in kobo (0 = pay at the spa) */
+            depositMinor?: number;
+            /** @description A therapist can come to the customer's home */
+            homeService?: boolean;
+            /** @description kobo, added to the price for a home visit */
+            homeFeeMinor?: number;
+            isActive?: boolean;
+        };
+        UpdateTreatmentDto: {
+            name?: string;
+            slug?: string;
+            description?: string;
+            /** @example Massage */
+            category?: string;
+            /** @example 60 */
+            durationMinutes?: number;
+            /** @description kobo */
+            priceMinor?: number;
+            /** @description Online deposit in kobo (0 = pay at the spa) */
+            depositMinor?: number;
+            /** @description A therapist can come to the customer's home */
+            homeService?: boolean;
+            /** @description kobo, added to the price for a home visit */
+            homeFeeMinor?: number;
+            isActive?: boolean;
+        };
+        UpdatePractitionerDto: {
+            displayName?: string;
+            bio?: string;
+            staffProfileId?: string;
+            treatmentIds?: string[];
+            isActive?: boolean;
+        };
+        CreatePractitionerDto: {
+            displayName: string;
+            bio?: string;
+            staffProfileId?: string;
+            treatmentIds: string[];
+            isActive?: boolean;
+        };
+        CreateBookingDto: {
+            offeringId: string;
+            scheduledStart?: string;
+            /** @description When it ends, e.g. when a hired car comes back (needs scheduledStart) */
+            scheduledEnd?: string;
+            /** @description Service-specific details, e.g. vehicle make/model/plate */
+            details?: Record<string, never>;
+            customerNote?: string;
+            /** @description Come to the customer (only for services offered at home) */
+            atHome?: boolean;
+            /** @description One of your saved addresses, for a home visit */
+            addressId?: string;
+        };
+        CreateOfferingDto: {
+            /** @example automobiles */
+            division: string;
+            /** @example AUT-SERVICE-MINOR */
+            code: string;
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            pricingType: "FIXED" | "STARTING_FROM" | "QUOTE_REQUIRED";
+            /** @description kobo */
+            basePriceMinor?: number;
+            /** @description kobo */
+            depositMinor?: number;
+            durationMinutes?: number;
+            /**
+             * @description Groups services in the app
+             * @example Lab tests
+             */
+            category?: string;
+            /**
+             * @description At a Nimpat location, at the customer's home, or either
+             * @enum {string}
+             */
+            serviceMode?: "AT_VENUE" | "AT_HOME" | "EITHER";
+            /** @description kobo, added to a fixed price for a home visit */
+            homeFeeMinor?: number;
+            sortOrder?: number;
+            isActive?: boolean;
+        };
+        UpdateOfferingDto: {
+            /** @example automobiles */
+            division?: string;
+            /** @example AUT-SERVICE-MINOR */
+            code?: string;
+            name?: string;
+            description?: string;
+            /** @enum {string} */
+            pricingType?: "FIXED" | "STARTING_FROM" | "QUOTE_REQUIRED";
+            /** @description kobo */
+            basePriceMinor?: number;
+            /** @description kobo */
+            depositMinor?: number;
+            durationMinutes?: number;
+            /**
+             * @description Groups services in the app
+             * @example Lab tests
+             */
+            category?: string;
+            /**
+             * @description At a Nimpat location, at the customer's home, or either
+             * @enum {string}
+             */
+            serviceMode?: "AT_VENUE" | "AT_HOME" | "EITHER";
+            /** @description kobo, added to a fixed price for a home visit */
+            homeFeeMinor?: number;
+            sortOrder?: number;
+            isActive?: boolean;
+        };
+        AdminUpdateBookingDto: {
+            /** @enum {string} */
+            status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            scheduledStart?: string;
+            scheduledEnd?: string;
+            /** @description Final price in kobo (required before PENDING for quoted services) */
+            priceMinor?: number;
+        };
+        CreateStaffDto: {
+            email: string;
+            firstName: string;
+            lastName: string;
+            /** @example NIM-00123 */
+            employeeNumber: string;
+            jobTitle?: string;
+            departmentId?: string;
+            /** @enum {string} */
+            role: "SUPER_ADMIN" | "GROUP_MANAGEMENT" | "FINANCE_OFFICER" | "DEPARTMENT_MANAGER" | "DEPARTMENT_STAFF" | "CUSTOMER_SUPPORT" | "CUSTOMER" | "PHARMACIST";
+            /** @description Required for division-scoped roles */
+            divisionId?: string;
+        };
+        AssignRoleDto: {
+            /** @enum {string} */
+            role: "SUPER_ADMIN" | "GROUP_MANAGEMENT" | "FINANCE_OFFICER" | "DEPARTMENT_MANAGER" | "DEPARTMENT_STAFF" | "CUSTOMER_SUPPORT" | "CUSTOMER" | "PHARMACIST";
+            /** @description Required for division-scoped roles */
+            divisionId?: string;
+        };
+        UpdateUserStatusDto: {
+            /** @enum {string} */
+            status: "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+            reason?: string;
+        };
+        DetailsItemDto: {
+            productId: string;
+            name?: string;
+            description?: string;
+        };
+        ApplyDetailsDto: {
+            /** @description Division id, slug or code */
+            division: string;
+            fileName?: string;
+            items: components["schemas"]["DetailsItemDto"][];
+        };
+        PriceListItemDto: {
+            /** @description Product size to update; left out to add a new product */
+            variantId?: string;
+            name: string;
+            /** @description Selling price in kobo */
+            salePriceMinor?: Record<string, never> | null;
+            quantity?: Record<string, never> | null;
+            /** @description Barcode or stock code from the list */
+            code?: Record<string, never> | null;
+        };
+        ApplyPriceListDto: {
+            /** @description Division id, slug or code */
+            division: string;
+            fileName?: string;
+            items: components["schemas"]["PriceListItemDto"][];
+        };
+        ShopDisplayDto: {
+            hideOutOfStock: boolean;
+        };
+        VariantInputDto: {
+            /** @example WDW-TW-75CL-12 */
+            sku: string;
+            /** @example Pack of 12 x 75cl */
+            name: string;
+            /**
+             * @description Price in kobo. Null or left out means not published; it is never zero for that.
+             * @example 250000
+             */
+            unitPriceMinor?: Record<string, never> | null;
+            /** @description Original price in kobo for strike-through display */
+            compareAtPriceMinor?: number;
+            /** @default 1 */
+            unitsPerPack: number;
+            weightGrams?: number;
+            /** @default 1 */
+            minOrderQty: number;
+            maxOrderQty?: number;
+            /** @default true */
+            isActive: boolean;
+            sortOrder?: number;
+        };
+        ImageInputDto: {
+            /** @example /media/assets/drinks-stock-1.jpg */
+            url: string;
+            altText?: string;
+            sortOrder?: number;
+        };
+        CreateProductDto: {
+            /** @description Division id, slug or code */
+            division: string;
+            categoryId?: string;
+            name: string;
+            slug: string;
+            description?: string;
+            brand?: string;
+            /**
+             * @default DRAFT
+             * @enum {string}
+             */
+            status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            /** @default true */
+            isDeliverable: boolean;
+            /**
+             * @description Alcoholic products (18+)
+             * @default false
+             */
+            isAgeRestricted: boolean;
+            /**
+             * @description Availability shown when there is no live count
+             * @enum {string|null}
+             */
+            listedAvailability?: "IN_STOCK" | "OUT_OF_STOCK" | null;
+            /** @description False until staff confirm the item can really be supplied */
+            purchaseEnabled?: boolean;
+            variants?: components["schemas"]["VariantInputDto"][];
+            images?: components["schemas"]["ImageInputDto"][];
+        };
+        UpdateProductDto: {
+            categoryId?: string;
+            name?: string;
+            slug?: string;
+            description?: string;
+            brand?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
+            isDeliverable?: boolean;
+            isAgeRestricted?: boolean;
+            /** @enum {string|null} */
+            listedAvailability?: "IN_STOCK" | "OUT_OF_STOCK" | null;
+            purchaseEnabled?: boolean;
+        };
+        BulkProductsDto: {
+            ids: string[];
+            /**
+             * @description PUBLISH confirms the products and puts them on sale, so customers can see them. APPROVE_AND_SHOW does everything a checked item needs to reach customers in one step (pharmacy: approved as needing no prescription, allowed for sale, confirmed); items without a photo or a price are skipped.
+             * @enum {string}
+             */
+            action: "PUBLISH" | "UNPUBLISH" | "ARCHIVE" | "RESTORE" | "ALLOW_PURCHASE" | "BLOCK_PURCHASE" | "MARK_IN_STOCK" | "MARK_OUT_OF_STOCK" | "USE_LIVE_COUNT" | "PHARMACY_APPROVE" | "APPROVE_AND_SHOW";
+            /**
+             * @description Required for PHARMACY_APPROVE
+             * @enum {string}
+             */
+            prescriptionStatus?: "NOT_REVIEWED" | "NOT_REQUIRED" | "REQUIRED" | "RESTRICTED";
+        };
+        PharmacyReviewDto: {
+            /** @enum {string} */
+            prescriptionStatus: "NOT_REVIEWED" | "NOT_REQUIRED" | "REQUIRED" | "RESTRICTED";
+            /** @description The pharmacist has checked the details and photo against the real product */
+            approved: boolean;
+            description?: string;
+            /** @description Current availability has been verified, so it may be bought */
+            purchaseEnabled?: boolean;
+        };
+        UpdateVariantDto: {
+            /** @example WDW-TW-75CL-12 */
+            sku?: string;
+            /** @example Pack of 12 x 75cl */
+            name?: string;
+            /**
+             * @description Price in kobo. Null or left out means not published; it is never zero for that.
+             * @example 250000
+             */
+            unitPriceMinor?: Record<string, never> | null;
+            /** @description Original price in kobo for strike-through display */
+            compareAtPriceMinor?: number;
+            /** @default 1 */
+            unitsPerPack: number;
+            weightGrams?: number;
+            /** @default 1 */
+            minOrderQty: number;
+            maxOrderQty?: number;
+            /** @default true */
+            isActive: boolean;
+            sortOrder?: number;
+        };
+        CreateCategoryDto: {
+            /** @description Division id, slug or code */
+            division: string;
+            /** @example Table Water */
+            name: string;
+            /** @example table-water */
+            slug: string;
+            description?: string;
+            parentId?: string;
+            sortOrder?: number;
+            isActive?: boolean;
+        };
+        UpdateCategoryDto: {
+            /** @description Division id, slug or code */
+            division?: string;
+            /** @example Table Water */
+            name?: string;
+            /** @example table-water */
+            slug?: string;
+            description?: string;
+            parentId?: string;
+            sortOrder?: number;
+            isActive?: boolean;
+        };
+        AdjustStockDto: {
+            variantId: string;
+            locationId: string;
+            /**
+             * @description Signed change to quantity on hand
+             * @example 24
+             */
+            delta: number;
+            /** @enum {string} */
+            type: "RECEIPT" | "ADJUSTMENT" | "RETURN";
+            /** @example Weekly delivery from plant */
+            reason: string;
+        };
+        UpdateLevelDto: {
+            reorderLevel: number;
+        };
+        CreateLocationDto: {
+            /** @description Division id, slug or code */
+            division: string;
+            /** @example WDW-ABJ-01 */
+            code: string;
+            name: string;
+            city?: string;
+            state?: string;
+            isDefault?: boolean;
+        };
+        TrashDto: {
+            /** @enum {string} */
+            kind: "order" | "appointment" | "booking" | "reservation" | "product" | "treatment" | "therapist" | "service" | "vehicle" | "property" | "unit" | "room" | "zone" | "enquiry" | "quotation" | "logistics";
+            ids: string[];
+        };
+        CreateZoneDto: {
+            /** @example water-drinks-wines */
+            division: string;
+            /** @example Abuja Central */
+            name: string;
+            /** @example FCT */
+            state: string;
+            /** @description Cities covered; empty = whole state */
+            cities?: string[];
+            /** @description Fee in kobo */
+            feeMinor: number;
+            /** @description Free delivery when subtotal ≥ this (kobo) */
+            freeAboveMinor?: number;
+            estimatedHours?: number;
+            /** @description Fee for larger orders (kobo), charged from bulkFromQty items */
+            bulkFeeMinor?: Record<string, never>;
+            /** @description Number of items from which the larger-order fee applies */
+            bulkFromQty?: Record<string, never>;
+            isActive?: boolean;
+            /** @description Allow pay on delivery in this zone (the division payment policy must allow it too) */
+            payOnDeliveryEnabled?: boolean;
+        };
+        UpdateZoneDto: {
+            /** @example water-drinks-wines */
+            division?: string;
+            /** @example Abuja Central */
+            name?: string;
+            /** @example FCT */
+            state?: string;
+            /** @description Cities covered; empty = whole state */
+            cities?: string[];
+            /** @description Fee in kobo */
+            feeMinor?: number;
+            /** @description Free delivery when subtotal ≥ this (kobo) */
+            freeAboveMinor?: number;
+            estimatedHours?: number;
+            /** @description Fee for larger orders (kobo), charged from bulkFromQty items */
+            bulkFeeMinor?: Record<string, never>;
+            /** @description Number of items from which the larger-order fee applies */
+            bulkFromQty?: Record<string, never>;
+            isActive?: boolean;
+            /** @description Allow pay on delivery in this zone (the division payment policy must allow it too) */
+            payOnDeliveryEnabled?: boolean;
+        };
+        UpdateDeliveryDto: {
+            /** @enum {string} */
+            status?: "PENDING" | "SCHEDULED" | "DISPATCHED" | "DELIVERED" | "FAILED" | "RETURNED" | "CANCELLED";
+            assignedToId?: string;
+            scheduledFor?: string;
+            failureReason?: string;
+        };
+        AddCartItemDto: {
+            variantId: string;
+            /** @example 2 */
+            quantity: number;
+        };
+        SetQuantityDto: {
+            /** @description 0 removes the item */
+            quantity: number;
+        };
+        InitializePaymentDto: {
+            /**
+             * @example ORDER
+             * @enum {string}
+             */
+            purpose: "ORDER" | "APARTMENT_RESERVATION" | "SERVICE_BOOKING" | "SPA_APPOINTMENT" | "VEHICLE_DEPOSIT" | "LOGISTICS_REQUEST" | "QUOTATION";
+            /** @description Id of the order / reservation / booking being paid for */
+            payableId: string;
+            /**
+             * @description BALANCE = everything still owed; DEPOSIT = only the required deposit
+             * @default BALANCE
+             * @enum {string}
+             */
+            amountOption: "BALANCE" | "DEPOSIT" | "FULL";
+            /**
+             * @description app = the phone apps: after paying, Paystack shows a plain "back to the app" page instead of the website
+             * @default web
+             * @enum {string}
+             */
+            returnTo: "web" | "app";
+        };
+        TransferNoticeDto: {
+            /** @example Ada Okafor */
+            payerName: string;
+            transferredAt?: string;
+            /** @description Amount the customer says they sent (kobo). Verification uses the bank record, not this. */
+            amountMinor?: number;
+            /** @description Bank session ID / reference shown on the customer’s receipt */
+            customerReference?: string;
+        };
+        ConfirmFundsDto: {
+            /** @description Amount actually received, from the trusted record (kobo) */
+            receivedAmountMinor: number;
+            /** @description Bank statement line / cash book reference. Bank references can be used once. */
+            verificationReference: string;
+            receivedAt?: string;
+            note?: string;
+        };
+        ReasonDto: {
+            reason: string;
+        };
+        NoteDto: {
+            note: string;
+        };
+        ReconcileDto: {
+            /** @description Bank settlement / banking-slip reference */
+            settlementReference: string;
+            note?: string;
+        };
+        RefundDto: {
+            /** @description Amount in kobo; omit for a full refund */
+            amountMinor?: number;
+            reason: string;
+        };
+        RecordCollectionDto: {
+            /**
+             * @example ORDER
+             * @enum {string}
+             */
+            purpose: "ORDER" | "APARTMENT_RESERVATION" | "SERVICE_BOOKING" | "SPA_APPOINTMENT" | "VEHICLE_DEPOSIT" | "LOGISTICS_REQUEST" | "QUOTATION";
+            /** @description Id of the order / reservation / booking being paid for */
+            payableId: string;
+            /** @enum {string} */
+            method: "CASH" | "BANK_TRANSFER" | "CARD_TERMINAL";
+            /** @enum {string} */
+            point: "DELIVERY" | "SERVICE_LOCATION";
+            /** @description Required for SERVICE_LOCATION */
+            serviceLocationId?: string;
+            /** @description Amount collected in kobo */
+            amountMinor: number;
+            collectedAt?: string;
+            /** @description Customer transfer reference, terminal slip number… */
+            collectionReference?: string;
+            note?: string;
+        };
+        BankAccountDto: {
+            /** @description Division slug/code; omit for the group-wide default account */
+            division?: string;
+            /** @example Water, Drinks & Wines collections */
+            label: string;
+            /** @example Example Bank Plc */
+            bankName: string;
+            /** @example Nimpat Group Ltd */
+            accountName: string;
+            /**
+             * @description 10-digit NUBAN
+             * @example 0123456789
+             */
+            accountNumber: string;
+            isActive?: boolean;
+        };
+        UpdateBankAccountDto: {
+            /** @description Division slug/code; omit for the group-wide default account */
+            division?: string;
+            /** @example Water, Drinks & Wines collections */
+            label?: string;
+            /** @example Example Bank Plc */
+            bankName?: string;
+            /** @example Nimpat Group Ltd */
+            accountName?: string;
+            /**
+             * @description 10-digit NUBAN
+             * @example 0123456789
+             */
+            accountNumber?: string;
+            isActive?: boolean;
+        };
+        ServiceLocationDto: {
+            /** @example spa-wellness */
+            division: string;
+            /** @example SPA-WUYE */
+            code: string;
+            name: string;
+            addressLine: string;
+            city: string;
+            state: string;
+            acceptsCash?: boolean;
+            acceptsBankTransfer?: boolean;
+            /** @description Card terminal payments are recorded manually; no terminal integration exists */
+            acceptsCardTerminal?: boolean;
+            isActive?: boolean;
+        };
+        UpdateServiceLocationDto: {
+            /** @example spa-wellness */
+            division?: string;
+            /** @example SPA-WUYE */
+            code?: string;
+            name?: string;
+            addressLine?: string;
+            city?: string;
+            state?: string;
+            acceptsCash?: boolean;
+            acceptsBankTransfer?: boolean;
+            /** @description Card terminal payments are recorded manually; no terminal integration exists */
+            acceptsCardTerminal?: boolean;
+            isActive?: boolean;
+        };
+        PaymentPolicyDto: {
+            allowPaystack?: boolean;
+            allowBankTransfer?: boolean;
+            /** @description Product orders only */
+            allowPayOnDelivery?: boolean;
+            allowPayAtLocation?: boolean;
+            payOnDeliveryMinOrderMinor?: Record<string, never> | null;
+            payOnDeliveryMaxOrderMinor?: Record<string, never> | null;
+            /** @enum {string} */
+            depositType?: "NONE" | "PERCENT" | "FIXED";
+            /** @description Basis points: 3000 = 30% */
+            depositPercentBps?: Record<string, never> | null;
+            depositFixedMinor?: Record<string, never> | null;
+            /** @enum {string} */
+            confirmationRule?: "FULL_PAYMENT" | "DEPOSIT_VERIFIED" | "STAFF_APPROVAL";
+            bankTransferWindowHours?: number;
+        };
+        AdjustPointsDto: {
+            /**
+             * @description Signed number of points
+             * @example 500
+             */
+            points: number;
+            reason: string;
+        };
         CreateInquiryDto: {
             /** @enum {string} */
-            type: "GENERAL" | "TEST_DRIVE" | "INSPECTION" | "DEPOSIT_HOLD" | "FINANCING";
+            type: "GENERAL" | "TEST_DRIVE" | "INSPECTION" | "DEPOSIT_HOLD" | "FINANCING" | "HIRE_PURCHASE";
             contactName: string;
             contactEmail: string;
             /** @example +2348031234567 */
@@ -3513,112 +4274,48 @@ export interface components {
             assignedToId?: string;
             preferredDate?: string;
         };
-        CreateBookingDto: {
-            offeringId: string;
-            scheduledStart?: string;
-            /** @description Service-specific details, e.g. vehicle make/model/plate */
-            details?: Record<string, never>;
-            customerNote?: string;
-        };
-        CreateOfferingDto: {
-            /** @example automobiles */
-            division: string;
-            /** @example AUT-SERVICE-MINOR */
-            code: string;
-            name: string;
-            description?: string;
-            /** @enum {string} */
-            pricingType: "FIXED" | "STARTING_FROM" | "QUOTE_REQUIRED";
-            /** @description kobo */
-            basePriceMinor?: number;
-            /** @description kobo */
-            depositMinor?: number;
-            durationMinutes?: number;
-            isActive?: boolean;
-        };
-        UpdateOfferingDto: {
-            /** @example automobiles */
-            division?: string;
-            /** @example AUT-SERVICE-MINOR */
-            code?: string;
-            name?: string;
-            description?: string;
-            /** @enum {string} */
-            pricingType?: "FIXED" | "STARTING_FROM" | "QUOTE_REQUIRED";
-            /** @description kobo */
-            basePriceMinor?: number;
-            /** @description kobo */
-            depositMinor?: number;
-            durationMinutes?: number;
-            isActive?: boolean;
-        };
-        AdminUpdateBookingDto: {
-            /** @enum {string} */
-            status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-            scheduledStart?: string;
-            scheduledEnd?: string;
-            /** @description Final price in kobo (required before PENDING for quoted services) */
-            priceMinor?: number;
-        };
-        BookAppointmentDto: {
-            treatmentId: string;
-            /** @example 2026-12-05T10:00:00+01:00 */
-            startsAt: string;
-            /** @description Leave empty for any available therapist */
-            practitionerId?: string;
-            customerNote?: string;
-        };
-        UpdateAppointmentDto: {
-            /** @enum {string} */
-            status: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-        };
-        CreateTreatmentDto: {
-            name: string;
-            slug: string;
-            description?: string;
-            /** @example Massage */
-            category?: string;
-            /** @example 60 */
-            durationMinutes: number;
-            /** @description kobo */
-            priceMinor: number;
-            /** @description Online deposit in kobo (0 = pay at the spa) */
-            depositMinor?: number;
-            isActive?: boolean;
-        };
-        UpdateTreatmentDto: {
-            name?: string;
-            slug?: string;
-            description?: string;
-            /** @example Massage */
-            category?: string;
-            /** @example 60 */
-            durationMinutes?: number;
-            /** @description kobo */
-            priceMinor?: number;
-            /** @description Online deposit in kobo (0 = pay at the spa) */
-            depositMinor?: number;
-            isActive?: boolean;
-        };
-        UpdatePractitionerDto: {
-            displayName?: string;
-            bio?: string;
-            staffProfileId?: string;
-            treatmentIds?: string[];
-            isActive?: boolean;
-        };
-        CreatePractitionerDto: {
-            displayName: string;
-            bio?: string;
-            staffProfileId?: string;
-            treatmentIds: string[];
-            isActive?: boolean;
-        };
         UpdatePhotoDto: {
             /** @description Make this the first photo customers see */
             main?: boolean;
             /** @description Size or pack this product photo shows; null for the whole product */
             variantId?: Record<string, never> | null;
+        };
+        CreateHomeSlideDto: {
+            /** @enum {string} */
+            kind?: "PICTURE" | "PRODUCT" | "APARTMENTS";
+            title?: Record<string, never> | null;
+            subtitle?: Record<string, never> | null;
+            buttonText?: Record<string, never> | null;
+            /** @description From the upload endpoint */
+            imageUrl?: Record<string, never> | null;
+            /** @description A page in the app such as /spa, or an https link */
+            linkTo?: Record<string, never> | null;
+            productId?: Record<string, never> | null;
+            /** @enum {string} */
+            tone?: "sky" | "rose" | "gold" | "mint" | "violet";
+            isActive?: boolean;
+            startsAt?: Record<string, never> | null;
+            endsAt?: Record<string, never> | null;
+        };
+        SlideOrderDto: {
+            ids: string[];
+        };
+        UpdateHomeSlideDto: {
+            /** @enum {string} */
+            kind?: "PICTURE" | "PRODUCT" | "APARTMENTS";
+            title?: Record<string, never> | null;
+            subtitle?: Record<string, never> | null;
+            buttonText?: Record<string, never> | null;
+            /** @description From the upload endpoint */
+            imageUrl?: Record<string, never> | null;
+            /** @description A page in the app such as /spa, or an https link */
+            linkTo?: Record<string, never> | null;
+            productId?: Record<string, never> | null;
+            /** @enum {string} */
+            tone?: "sky" | "rose" | "gold" | "mint" | "violet";
+            isActive?: boolean;
+            startsAt?: Record<string, never> | null;
+            endsAt?: Record<string, never> | null;
         };
         LogisticsAddressDto: {
             contactName: string;
@@ -3730,6 +4427,8 @@ export interface operations {
                 action?: string;
                 entityType?: string;
                 entityId?: string;
+                sort?: "when" | "who" | "what";
+                dir?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -3739,6 +4438,62 @@ export interface operations {
         responses: {
             /** @description Requires one of: audit:read */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Notifications_addDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Notifications_removeDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemovePushDeviceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3881,6 +4636,48 @@ export interface operations {
             };
         };
     };
+    Auth_guest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Auth_upgradeGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpgradeGuestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     Auth_login: {
         parameters: {
             query?: never;
@@ -3975,6 +4772,28 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Auth_verifyEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailCodeDto"];
+            };
+        };
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4141,6 +4960,84 @@ export interface operations {
             };
         };
     };
+    Users_listFavorites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Users_addFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoriteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Users_removeFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     Users_listAddresses: {
         parameters: {
             query?: never;
@@ -4242,6 +5139,1277 @@ export interface operations {
             };
             /** @description Missing or invalid access token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCustomers_export: {
+        parameters: {
+            query?: {
+                q?: string;
+                kind?: "members" | "guests";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: customers:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCustomers_bulkDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCustomersDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: roles:assign */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCustomers_list: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                /** @description Name, email or phone */
+                q?: string;
+                /** @description Royalty Members (account with a password) or guests (details only) */
+                kind?: "members" | "guests";
+                sort?: "joined" | "name" | "email" | "points" | "orders" | "apartments";
+                dir?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: customers:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Orders_list: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                status?: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+                division?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Orders_checkout: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Prevents duplicate orders on retries */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Orders_checkoutOptions: {
+        parameters: {
+            query: {
+                division: string;
+                fulfilmentType: "DELIVERY" | "PICKUP";
+                addressId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Orders_changeAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeOrderAddressDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Orders_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOrders_list: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                status?: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+                division?: string;
+                sort?: "placed" | "number" | "customer" | "items" | "fulfilment" | "total" | "status" | "payment";
+                dir?: "asc" | "desc";
+                paymentStatus?: "UNPAID" | "AWAITING_VERIFICATION" | "PARTIALLY_PAID" | "PAID" | "REFUNDED" | "FAILED";
+                paymentOption?: "PAYSTACK" | "BANK_TRANSFER" | "PAY_ON_DELIVERY" | "PAY_AT_LOCATION";
+                /** @description Order number or customer email */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: orders:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOrders_export: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+                division?: string;
+                paymentStatus?: "UNPAID" | "AWAITING_VERIFICATION" | "PARTIALLY_PAID" | "PAID" | "REFUNDED" | "FAILED";
+                paymentOption?: "PAYSTACK" | "BANK_TRANSFER" | "PAY_ON_DELIVERY" | "PAY_AT_LOCATION";
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: orders:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOrders_bulkDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkOrdersDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: orders:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOrders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: orders:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOrders_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOrderStatusDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: orders:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_properties: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                city?: string;
+                location?: string;
+                checkIn?: string;
+                checkOut?: string;
+                guests?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_property: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_calendar: {
+        parameters: {
+            query: {
+                /** @description Show dates for one room instead of the whole unit */
+                roomId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_quote: {
+        parameters: {
+            query: {
+                /** @description Price one room instead of the whole unit */
+                roomId?: string;
+                checkIn: string;
+                checkOut: string;
+                guests?: number;
+            };
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_mine: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                status?: "HOLD" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_reserve: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReservationDto"];
+            };
+        };
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Apartments_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelReservationDto"];
+            };
+        };
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_properties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_createProperty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePropertyDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_updateProperty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePropertyDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_createUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUnitDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_updateUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUnitDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_createRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoomDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_updateRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoomDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_blackout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlackoutDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_reservations: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                status?: "HOLD" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+                propertyId?: string;
+                unitId?: string;
+                /** @description Stays overlapping this date onward */
+                from?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: bookings:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminApartments_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReservationStatusDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: bookings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Spa_treatments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Spa_treatment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Spa_slots: {
+        parameters: {
+            query: {
+                date: string;
+                practitionerId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Spa_mine: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Spa_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookAppointmentDto"];
+            };
+        };
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Spa_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_appointments: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: bookings:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAppointmentDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: bookings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_allTreatments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_createTreatment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTreatmentDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_updateTreatment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTreatmentDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_practitioners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_createPractitioner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePractitionerDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSpa_updatePractitioner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePractitionerDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Services_list: {
+        parameters: {
+            query: {
+                division: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Services_mine: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                division?: string;
+                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Services_book: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookingDto"];
+            };
+        };
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Services_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missing or invalid access token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminServices_list: {
+        parameters: {
+            query: {
+                division: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminServices_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOfferingDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminServices_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOfferingDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminServices_bookings: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                division?: string;
+                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: bookings:read */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminServices_updateBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUpdateBookingDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: bookings:manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4518,6 +6686,118 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCatalog_previewPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    division: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Requires one of: catalog:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCatalog_previewDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: catalog:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCatalog_applyDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyDetailsDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: catalog:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCatalog_applyPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyPriceListDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: catalog:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCatalog_setDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                division: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopDisplayDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: catalog:manage */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4878,9 +7158,9 @@ export interface operations {
     Inventory_movements: {
         parameters: {
             query: {
-                variantId: string;
                 page?: components["schemas"]["Object"];
                 pageSize?: components["schemas"]["Object"];
+                variantId: string;
             };
             header?: never;
             path?: never;
@@ -4937,7 +7217,93 @@ export interface operations {
             };
         };
     };
+    Trash_list: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                kind?: "order" | "appointment" | "booking" | "reservation" | "product" | "treatment" | "therapist" | "service" | "vehicle" | "property" | "unit" | "room" | "zone" | "enquiry" | "quotation" | "logistics";
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: orders:manage, bookings:manage, catalog:manage, listings:manage, deliveries:manage, inquiries:manage, quotations:manage, logistics:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Trash_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: orders:manage, bookings:manage, catalog:manage, listings:manage, deliveries:manage, inquiries:manage, quotations:manage, logistics:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Trash_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: orders:manage, bookings:manage, catalog:manage, listings:manage, deliveries:manage, inquiries:manage, quotations:manage, logistics:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     Delivery_zones: {
+        parameters: {
+            query: {
+                division: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Delivery_areas: {
         parameters: {
             query: {
                 division: string;
@@ -4964,6 +7330,8 @@ export interface operations {
                 city: string;
                 /** @description Basket subtotal in kobo, to evaluate free-delivery thresholds */
                 subtotalMinor?: number;
+                /** @description Number of items, for zones that charge larger orders differently */
+                quantity?: number;
             };
             header?: never;
             path?: never;
@@ -5011,6 +7379,24 @@ export interface operations {
                 "application/json": components["schemas"]["CreateZoneDto"];
             };
         };
+        responses: {
+            /** @description Requires one of: deliveries:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminDelivery_abujaRings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Requires one of: deliveries:manage */
             403: {
@@ -5250,217 +7636,6 @@ export interface operations {
             };
             /** @description Missing or invalid access token */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Orders_list: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                status?: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
-                division?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Orders_checkout: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Prevents duplicate orders on retries */
-                "Idempotency-Key"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CheckoutDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Orders_checkoutOptions: {
-        parameters: {
-            query: {
-                division: string;
-                fulfilmentType: "DELIVERY" | "PICKUP";
-                addressId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Orders_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Orders_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminOrders_list: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                status?: "PENDING" | "ACCEPTED" | "PROCESSING" | "READY" | "OUT_FOR_DELIVERY" | "DELIVERED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
-                division?: string;
-                paymentStatus?: "UNPAID" | "AWAITING_VERIFICATION" | "PARTIALLY_PAID" | "PAID" | "REFUNDED" | "FAILED";
-                paymentOption?: "PAYSTACK" | "BANK_TRANSFER" | "PAY_ON_DELIVERY" | "PAY_AT_LOCATION";
-                /** @description Order number or customer email */
-                q?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: orders:read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminOrders_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: orders:read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminOrders_status: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateOrderStatusDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: orders:manage */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5748,6 +7923,10 @@ export interface operations {
                 reportedById?: string;
                 from?: string;
                 to?: string;
+                /** @description Reference, customer, order or booking number */
+                q?: string;
+                sort?: "date" | "amount" | "status" | "method" | "customer";
+                dir?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -6295,423 +8474,6 @@ export interface operations {
             };
         };
     };
-    Apartments_properties: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                city?: string;
-                location?: string;
-                checkIn?: string;
-                checkOut?: string;
-                guests?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_property: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_calendar: {
-        parameters: {
-            query: {
-                /** @description Show dates for one room instead of the whole unit */
-                roomId?: string;
-                from: string;
-                to: string;
-            };
-            header?: never;
-            path: {
-                unitId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_quote: {
-        parameters: {
-            query: {
-                /** @description Price one room instead of the whole unit */
-                roomId?: string;
-                checkIn: string;
-                checkOut: string;
-                guests?: number;
-            };
-            header?: never;
-            path: {
-                unitId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_mine: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                status?: "HOLD" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "EXPIRED";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_reserve: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateReservationDto"];
-            };
-        };
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Apartments_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CancelReservationDto"];
-            };
-        };
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_properties: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_createProperty: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePropertyDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_updateProperty: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePropertyDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_createUnit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateUnitDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_updateUnit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                unitId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateUnitDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_createRoom: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                unitId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateRoomDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_updateRoom: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateRoomDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_blackout: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                unitId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBlackoutDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_reservations: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                status?: "HOLD" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "EXPIRED";
-                propertyId?: string;
-                unitId?: string;
-                /** @description Stays overlapping this date onward */
-                from?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: bookings:read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminApartments_status: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateReservationStatusDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: bookings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     Vehicles_list: {
         parameters: {
             query?: {
@@ -6873,6 +8635,24 @@ export interface operations {
             };
         };
     };
+    AdminVehicles_importDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminVehicles_inquiries: {
         parameters: {
             query?: {
@@ -6911,501 +8691,6 @@ export interface operations {
         };
         responses: {
             /** @description Requires one of: inquiries:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Services_list: {
-        parameters: {
-            query: {
-                division: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Services_mine: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                division?: string;
-                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Services_book: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateBookingDto"];
-            };
-        };
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Services_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminServices_list: {
-        parameters: {
-            query: {
-                division: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminServices_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateOfferingDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminServices_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateOfferingDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminServices_bookings: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                division?: string;
-                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: bookings:read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminServices_updateBooking: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminUpdateBookingDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: bookings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Spa_treatments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Spa_treatment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Spa_slots: {
-        parameters: {
-            query: {
-                date: string;
-                practitionerId?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Spa_mine: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-                date?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Spa_book: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BookAppointmentDto"];
-            };
-        };
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    Spa_cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Missing or invalid access token */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_appointments: {
-        parameters: {
-            query?: {
-                page?: components["schemas"]["Object"];
-                pageSize?: components["schemas"]["Object"];
-                status?: "REQUESTED" | "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
-                date?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: bookings:read */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAppointmentDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: bookings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_allTreatments: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_createTreatment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateTreatmentDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_updateTreatment: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateTreatmentDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_practitioners: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_createPractitioner: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreatePractitionerDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    AdminSpa_updatePractitioner: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdatePractitionerDto"];
-            };
-        };
-        responses: {
-            /** @description Requires one of: listings:manage */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7528,6 +8813,154 @@ export interface operations {
         };
         responses: {
             /** @description Requires one of: catalog:manage, listings:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HomeSlides_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminHomeSlides_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: divisions:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminHomeSlides_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHomeSlideDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: divisions:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminHomeSlides_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Requires one of: divisions:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminHomeSlides_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlideOrderDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: divisions:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminHomeSlides_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requires one of: divisions:manage */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminHomeSlides_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHomeSlideDto"];
+            };
+        };
+        responses: {
+            /** @description Requires one of: divisions:manage */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { useAccess } from '../access';
-import { contactEmail, contactPhone, get, patch, post } from '../api';
-import { Field, Loading, Modal, MoneyInput, PageHead, StatusPill, Tabs, useAction, useLoad } from '../components/ui';
+import { contactEmail, contactPhone, getAll, patch, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
+import { Field, Modal, MoneyInput, PageHead, StatusPill, Tabs, useAction, useLoad, when as at } from '../components/ui';
 import { formatNaira } from '../money';
 
 type Tab = 'cars' | 'quotes' | 'logistics' | 'deliveries';
 const words = (s: string | null | undefined) => (s ?? '').toLowerCase().replace(/_/g, ' ');
-const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const when = (s: string | null | undefined) => (s ? at(s) : '—');
+const customer: Column<any> = { key: 'customer', label: 'Customer', value: (q) => contactEmail(q.user), cell: (q) => <>{contactEmail(q.user)}<div className="muted small">{contactPhone(q.user)}</div></> };
+const received: Column<any> = { key: 'received', label: 'Received', first: 'desc', value: (q) => q.createdAt, cell: (q) => <span className="small">{when(q.createdAt)}</span> };
+const NEWEST = { key: 'received', dir: 'desc' as const };
 const place = (a: any) => (a ? [a.line1, a.city, a.state].filter(Boolean).join(', ') : '—');
 
 export function RequestsPage() {
@@ -31,72 +36,47 @@ export function RequestsPage() {
   );
 }
 
+const ENQUIRY: Record<string, string> = { NEW: 'New', CONTACTED: 'Contacted', SCHEDULED: 'Scheduled', CLOSED_WON: 'Closed: sold', CLOSED_LOST: 'Closed: not sold' };
+
 function CarEnquiries() {
-  const list = useLoad(() => get<{ data: any[] }>('/admin/vehicles/inquiries/all?pageSize=100').then((r) => r.data));
+  const list = useLoad(() => getAll<any>('/admin/vehicles/inquiries/all'));
   const { run } = useAction();
-  const setStatus = (id: string, status: string) => run(() => patch(`/admin/vehicles/inquiries/${id}`, { status }), 'Enquiry updated').then(() => list.reload());
+  const trash = useTrash('enquiry', list.reload);
+  const setStatus = (ids: string[], status: string, clear?: () => void) =>
+    run(() => Promise.all(ids.map((id) => patch(`/admin/vehicles/inquiries/${id}`, { status }))), 'Enquiry updated').then(() => { clear?.(); return list.reload(); });
+  const columns: Column<any>[] = [
+    { key: 'car', label: 'Car', title: true, value: (i) => `${i.vehicle.make} ${i.vehicle.model} ${i.vehicle.year}`, cell: (i) => <strong>{i.vehicle.year} {i.vehicle.make} {i.vehicle.model}</strong> },
+    { key: 'customer', label: 'Customer', value: (i) => `${i.contactName} ${i.contactPhone} ${i.contactEmail}`, cell: (i) => <>{i.contactName}<div className="muted small"><a href={`tel:${i.contactPhone}`}>{i.contactPhone}</a> · {i.contactEmail}</div></> },
+    { key: 'wants', label: 'Wants', value: (i) => `${words(i.type)}${i.message ? `: ${i.message}` : ''}`, cell: (i) => <>{words(i.type)}{i.message && <div className="muted small">{i.message}</div>}</> },
+    { key: 'date', label: 'Preferred date', first: 'desc', value: (i) => i.preferredDate, cell: (i) => <span className="small">{when(i.preferredDate)}</span> },
+    received,
+    { key: 'status', label: 'Status', value: (i) => ENQUIRY[i.status], cell: (i) => <select aria-label="Status" value={i.status} onChange={(e) => void setStatus([i.id], e.target.value)}>{Object.entries(ENQUIRY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> },
+  ];
   return (
     <>
-      <div className="banner info">To let a customer pay a deposit on a hold request, set it to Scheduled. The customer can then pay.</div>
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Car</th><th>Customer</th><th>Wants</th><th>Preferred date</th><th>Received</th><th>Status</th></tr></thead>
-            <tbody>
-              {list.data.length === 0 && <tr><td colSpan={6} className="empty">No car enquiries yet.</td></tr>}
-              {list.data.map((i) => (
-                <tr key={i.id}>
-                  <td><strong>{i.vehicle.year} {i.vehicle.make} {i.vehicle.model}</strong></td>
-                  <td>{i.contactName}<div className="muted small"><a href={`tel:${i.contactPhone}`}>{i.contactPhone}</a> · {i.contactEmail}</div></td>
-                  <td>{words(i.type)}{i.message && <div className="muted small">{i.message}</div>}</td>
-                  <td className="small">{when(i.preferredDate)}</td>
-                  <td className="small">{when(i.createdAt)}</td>
-                  <td>
-                    <select aria-label="Status" value={i.status} onChange={(e) => void setStatus(i.id, e.target.value)}>
-                      <option value="NEW">New</option>
-                      <option value="CONTACTED">Contacted</option>
-                      <option value="SCHEDULED">Scheduled</option>
-                      <option value="CLOSED_WON">Closed: sold</option>
-                      <option value="CLOSED_LOST">Closed: not sold</option>
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <p className="muted small page-note">To let a customer pay a deposit on a hold request, set it to Scheduled.</p>
+      <DataTable rows={list.data} loading={list.loading} error={list.error} columns={columns} id={(i) => i.id} name={(i) => i.contactName} noun={['enquiry', 'enquiries']} empty="No car enquiries yet." initialSort={NEWEST} search="Search car or customer" exportName="nimpat-car-enquiries" onDelete={trash}
+        bulk={(ids, _, clear) => <button className="btn sm" onClick={() => void setStatus(ids, 'CONTACTED', clear)}>Mark contacted</button>} />
     </>
   );
 }
 
+const QUOTES: Column<any>[] = [
+  { key: 'subject', label: 'Request', title: true, value: (q) => `${q.subject} ${q.quoteNumber}`, cell: (q) => <><strong>{q.subject}</strong><div className="muted small mono">{q.quoteNumber}</div><div className="muted small">{q.requestDetails}</div></> },
+  customer,
+  received,
+  { key: 'total', label: 'Total', num: true, money: true, first: 'desc', value: (q) => q.totalMinor, cell: (q) => (q.totalMinor != null ? formatNaira(q.totalMinor) : '—') },
+  { key: 'status', label: 'Status', value: (q) => q.status, cell: (q) => <StatusPill status={q.status} /> },
+];
+
 function Quotations() {
-  const list = useLoad(() => get<{ data: any[] }>('/admin/quotations?pageSize=100').then((r) => r.data));
+  const list = useLoad(() => getAll<any>('/admin/quotations'));
   const [open, setOpen] = useState<any>(null);
+  const trash = useTrash('quotation', list.reload);
   return (
     <>
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Quote</th><th>Customer</th><th>Request</th><th className="num">Total</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {list.data.length === 0 && <tr><td colSpan={6} className="empty">No quotation requests yet.</td></tr>}
-              {list.data.map((q) => (
-                <tr key={q.id}>
-                  <td className="mono small">{q.quoteNumber}</td>
-                  <td>{contactEmail(q.user)}<div className="muted small">{contactPhone(q.user)}</div></td>
-                  <td><strong>{q.subject}</strong><div className="muted small">{q.requestDetails}</div></td>
-                  <td className="num">{q.totalMinor != null ? formatNaira(q.totalMinor) : '—'}</td>
-                  <td><StatusPill status={q.status} /></td>
-                  <td>{['REQUESTED', 'UNDER_REVIEW', 'SENT'].includes(q.status) && <button className="btn sm primary" onClick={() => setOpen(q)}>{q.status === 'SENT' ? 'Revise' : 'Price and send'}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable rows={list.data} loading={list.loading} error={list.error} columns={QUOTES} id={(q) => q.id} name={(q) => q.quoteNumber} noun={['quotation', 'quotations']} empty="No quotation requests yet." initialSort={NEWEST} search="Search request or customer" exportName="nimpat-quotations" onDelete={trash}
+        actions={(q) => ['REQUESTED', 'UNDER_REVIEW', 'SENT'].includes(q.status) && <button className="btn sm primary" onClick={() => setOpen(q)}>{q.status === 'SENT' ? 'Revise' : 'Price and send'}</button>} />
       {open && <SendQuote quote={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); void list.reload(); }} />}
     </>
   );
@@ -140,39 +120,28 @@ function SendQuote({ quote, onClose, onDone }: { quote: any; onClose: () => void
 // Requested, quoted and confirmed are set by the quote and the payment, not by hand.
 const LOGISTICS = ['PICKED_UP', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'];
 
+const SHIPMENTS: Column<any>[] = [
+  { key: 'tracking', label: 'Tracking', title: true, value: (r) => r.trackingNumber, cell: (r) => <><strong className="mono">{r.trackingNumber}</strong><div className="muted small">{words(r.type)}</div></> },
+  customer,
+  { key: 'route', label: 'Route', value: (r) => `${place(r.originAddress)} to ${place(r.destinationAddress)}`, cell: (r) => <span className="small">{place(r.originAddress)} → {place(r.destinationAddress)}</span> },
+  { key: 'package', label: 'Package', value: (r) => r.packageDescription, cell: (r) => <span className="small">{r.packageDescription}</span> },
+  received,
+  { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (r) => r.quotedPriceMinor, cell: (r) => (r.quotedPriceMinor != null ? formatNaira(r.quotedPriceMinor) : '—') },
+  { key: 'status', label: 'Status', value: (r) => r.status, cell: (r) => <StatusPill status={r.status} /> },
+];
+
 function Logistics() {
-  const list = useLoad(() => get<{ data: any[] }>('/admin/logistics/requests?pageSize=100').then((r) => r.data));
+  const list = useLoad(() => getAll<any>('/admin/logistics/requests'));
   const [quote, setQuote] = useState<any>(null);
   const [event, setEvent] = useState<any>(null);
+  const trash = useTrash('logistics', list.reload);
   return (
     <>
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Tracking</th><th>Customer</th><th>Route</th><th>Package</th><th className="num">Price</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {list.data.length === 0 && <tr><td colSpan={7} className="empty">No logistics requests yet.</td></tr>}
-              {list.data.map((r) => (
-                <tr key={r.id}>
-                  <td className="mono small">{r.trackingNumber}<div className="muted">{words(r.type)}</div></td>
-                  <td>{contactEmail(r.user)}<div className="muted small">{contactPhone(r.user)}</div></td>
-                  <td className="small">{place(r.originAddress)} → {place(r.destinationAddress)}</td>
-                  <td className="small">{r.packageDescription}</td>
-                  <td className="num">{r.quotedPriceMinor != null ? formatNaira(r.quotedPriceMinor) : '—'}</td>
-                  <td><StatusPill status={r.status} /></td>
-                  <td>
-                    <div className="row-actions">
-                      {['REQUESTED', 'QUOTED'].includes(r.status) && <button className="btn sm primary" onClick={() => setQuote(r)}>Quote</button>}
-                      {!['DELIVERED', 'CANCELLED'].includes(r.status) && <button className="btn sm" onClick={() => setEvent(r)}>Update</button>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable rows={list.data} loading={list.loading} error={list.error} columns={SHIPMENTS} id={(r) => r.id} name={(r) => r.trackingNumber} noun={['request', 'requests']} empty="No logistics requests yet." initialSort={NEWEST} search="Search tracking, customer or place" exportName="nimpat-logistics" onDelete={trash}
+        actions={(r) => <>
+          {['REQUESTED', 'QUOTED'].includes(r.status) && <button className="btn sm primary" onClick={() => setQuote(r)}>Quote</button>}
+          {!['DELIVERED', 'CANCELLED'].includes(r.status) && <button className="btn sm" onClick={() => setEvent(r)}>Update</button>}
+        </>} />
       {quote && <LogisticsQuote request={quote} onClose={() => setQuote(null)} onDone={() => { setQuote(null); void list.reload(); }} />}
       {event && <LogisticsEvent request={event} onClose={() => setEvent(null)} onDone={() => { setEvent(null); void list.reload(); }} />}
     </>
@@ -206,42 +175,30 @@ function LogisticsEvent({ request, onClose, onDone }: { request: any; onClose: (
   );
 }
 
+const DELIVERY = ['PENDING', 'SCHEDULED', 'DISPATCHED', 'DELIVERED', 'FAILED', 'RETURNED', 'CANCELLED'];
+
 function Deliveries() {
-  const list = useLoad(() => get<{ data: any[] }>('/admin/delivery/deliveries?pageSize=100').then((r) => r.data));
-  const { run } = useAction();
-  const setStatus = (d: any, status: string) => {
-    const failureReason = status === 'FAILED' ? window.prompt('Why did the delivery fail?')?.trim() : undefined;
-    if (status === 'FAILED' && !failureReason) return;
-    void run(() => patch(`/admin/delivery/deliveries/${d.id}`, { status, ...(failureReason ? { failureReason } : {}) }), 'Delivery updated').then(() => list.reload());
-  };
+  const list = useLoad(() => getAll<any>('/admin/delivery/deliveries'));
+  const { run, busy } = useAction();
+  const [failed, setFailed] = useState<any>(null);
+  const [reason, setReason] = useState('');
+  const save = (d: any, status: string, failureReason?: string) =>
+    run(() => patch(`/admin/delivery/deliveries/${d.id}`, { status, ...(failureReason ? { failureReason } : {}) }), 'Delivery updated').then(() => list.reload());
+  const columns: Column<any>[] = [
+    { key: 'order', label: 'Order', title: true, value: (d) => d.order?.orderNumber, cell: (d) => <strong className="mono">{d.order?.orderNumber}</strong> },
+    { key: 'to', label: 'Deliver to', value: (d) => `${d.order?.deliveryAddress?.recipientName ?? ''} ${d.order?.deliveryAddress?.phone ?? ''} ${place(d.order?.deliveryAddress)}`, cell: (d) => { const a = d.order?.deliveryAddress; return <span className="small">{a?.recipientName}{a?.phone && <> · <a href={`tel:${a.phone}`}>{a.phone}</a></>}<div className="muted">{place(a)}</div></span>; } },
+    { key: 'zone', label: 'Zone', value: (d) => d.zone?.name },
+    received,
+    { key: 'total', label: 'Order total', num: true, money: true, first: 'desc', value: (d) => d.order?.totalMinor, cell: (d) => formatNaira(d.order?.totalMinor) },
+    { key: 'status', label: 'Status', value: (d) => d.status, cell: (d) => <select aria-label="Delivery status" value={d.status} onChange={(e) => { if (e.target.value === 'FAILED') { setReason(''); setFailed(d); } else void save(d, e.target.value); }}>{DELIVERY.map((s) => <option key={s} value={s}>{words(s)}</option>)}</select> },
+  ];
   return (
     <>
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Order</th><th>Deliver to</th><th>Zone</th><th className="num">Order total</th><th>Status</th></tr></thead>
-            <tbody>
-              {list.data.length === 0 && <tr><td colSpan={5} className="empty">No deliveries yet.</td></tr>}
-              {list.data.map((d) => {
-                const a = d.order?.deliveryAddress;
-                return (
-                  <tr key={d.id}>
-                    <td className="mono small">{d.order?.orderNumber}</td>
-                    <td className="small">{a?.recipientName}{a?.phone && <> · <a href={`tel:${a.phone}`}>{a.phone}</a></>}<div className="muted">{place(a)}</div></td>
-                    <td className="small">{d.zone?.name ?? '—'}</td>
-                    <td className="num">{formatNaira(d.order?.totalMinor)}</td>
-                    <td>
-                      <select aria-label="Delivery status" value={d.status} onChange={(e) => setStatus(d, e.target.value)}>
-                        {['PENDING', 'SCHEDULED', 'DISPATCHED', 'DELIVERED', 'FAILED', 'RETURNED', 'CANCELLED'].map((s) => <option key={s} value={s}>{words(s)}</option>)}
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      <DataTable rows={list.data} loading={list.loading} error={list.error} columns={columns} id={(d) => d.id} name={(d) => d.order?.orderNumber ?? 'delivery'} noun={['delivery', 'deliveries']} empty="No deliveries yet." initialSort={NEWEST} search="Search order, person or place" exportName="nimpat-deliveries" />
+      {failed && (
+        <Modal title="Why did the delivery fail?" onClose={() => setFailed(null)} footer={<><button className="btn" onClick={() => setFailed(null)}>Cancel</button><button className="btn primary" disabled={busy || reason.trim().length < 3} onClick={() => { void save(failed, 'FAILED', reason.trim()); setFailed(null); }}>Save</button></>}>
+          <Field label="Reason"><input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="For example: nobody was at home" /></Field>
+        </Modal>
       )}
     </>
   );

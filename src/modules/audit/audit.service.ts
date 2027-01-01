@@ -61,7 +61,7 @@ export class AuditService {
   }
 
   async search(
-    q: PaginationQueryDto & { actorId?: string; action?: string; entityType?: string; entityId?: string },
+    q: PaginationQueryDto & { actorId?: string; action?: string; entityType?: string; entityId?: string; sort?: string; dir?: 'asc' | 'desc' },
     divisionIds: string[] | undefined,
   ) {
     const where: Prisma.AuditLogWhereInput = {
@@ -74,7 +74,7 @@ export class AuditService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.auditLog.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [q.sort === 'who' ? { actor: { email: q.dir ?? 'asc' } } : q.sort === 'what' ? { action: q.dir ?? 'asc' } : { createdAt: q.dir ?? 'desc' }, { createdAt: 'desc' }],
         ...pageArgs(q),
         include: { actor: { select: { id: true, email: true } } },
       }),

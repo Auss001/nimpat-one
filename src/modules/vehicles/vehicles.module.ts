@@ -121,6 +121,7 @@ export class VehiclesService implements OnModuleInit, PayableHandler {
 
   async list(q: VehicleQueryDto, status: VehicleStatus | { in: VehicleStatus[] } = { in: [VehicleStatus.AVAILABLE, VehicleStatus.RESERVED] }, includeUnverified = false) {
     const where: Prisma.VehicleWhereInput = {
+      deletedAt: null,
       status,
       // Confirmed cars, or any car with a price and photos (owner, 11 November 2026).
       OR: includeUnverified ? undefined : SHOWN_CAR,
@@ -164,7 +165,7 @@ export class VehiclesService implements OnModuleInit, PayableHandler {
 
   myInquiries(user: AuthUser) {
     return this.prisma.vehicleInquiry.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       include: { vehicle: { select: { id: true, slug: true, make: true, model: true, year: true, depositMinor: true, status: true } } },
     });
@@ -264,7 +265,7 @@ export class VehiclesService implements OnModuleInit, PayableHandler {
   async adminInquiries(user: AuthUser, q: InquiryQueryDto) {
     const d = await this.divisions.byCode(DivisionCode.AUTOMOBILES);
     user.assertCan(P.inquiriesManage, d.id);
-    const where = { status: q.status };
+    const where = { status: q.status, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.vehicleInquiry.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { vehicle: { select: { slug: true, make: true, model: true, year: true } } } }),
       this.prisma.vehicleInquiry.count({ where }),

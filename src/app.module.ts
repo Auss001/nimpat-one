@@ -34,6 +34,7 @@ import { SpaModule } from './modules/spa/spa.module';
 import { UsersModule } from './modules/users/users.module';
 import { VehiclesModule } from './modules/vehicles/vehicles.module';
 import { HomeSlidesModule } from './modules/home-slides/home-slides.module';
+import { TrashModule } from './modules/trash/trash.module';
 import { PrismaModule } from './prisma/prisma.module';
 
 @Global()
@@ -70,6 +71,7 @@ class AppConfigModule {}
     // Commerce (Water, Drinks & Wines first; reusable by Retail & Media rentals)
     CatalogModule,
     InventoryModule,
+    TrashModule,
     DeliveryModule,
     CartModule,
     OrdersModule,

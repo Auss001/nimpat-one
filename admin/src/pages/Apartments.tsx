@@ -1,7 +1,10 @@
 import { Fragment, useState } from 'react';
 import { get, patch, post } from '../api';
+import { Trash2 } from 'lucide-react';
+import { Check, SelectionBar, type Sort, sortRows, SortTh } from '../components/DataTable';
+import { useTrash } from '../components/trash';
 import { PhotoManager, type PhotoTarget } from '../components/PhotoManager';
-import { Field, InlinePrice, Loading, Modal, MoneyInput, PageHead, Pill, StatusPill, Tabs, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
+import { Field, InlinePrice, Loading, Modal, MoneyInput, PageHead, Pill, StatusPill, Tabs, useAction, useConfirm, useLoad, InAppPill, type InApp } from '../components/ui';
 import { formatNaira, slugify } from '../money';
 
 type Listing = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
@@ -79,6 +82,17 @@ export function ApartmentsPage() {
   const [editRoom, setEditRoom] = useState<{ unit: Unit; room?: Room } | null>(null);
   const [photos, setPhotos] = useState<PhotoTarget | null>(null);
   const { run } = useAction();
+  const { ask, dialog } = useConfirm();
+
+  const [sort, setSort] = useState<Sort>({ key: 'name', dir: 'asc' });
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const trashUnit = useTrash('unit', props.reload);
+  const trashRoom = useTrash('room', props.reload);
+  const trashProperty = useTrash('property', props.reload);
+  const value: Record<string, (u: Unit) => string | number> = {
+    name: (u) => u.name, beds: (u) => u.bedrooms, baths: (u) => u.bathrooms, guests: (u) => u.maxGuests, rate: (u) => u.nightlyRateMinor, caution: (u) => u.cautionDepositMinor, condition: (u) => READINESS[u.readiness].label, status: (u) => `${u.inApp?.live ? 0 : 1}${u.status}`,
+  };
+  const flip = (ids: string[], on: boolean) => setPicked((s) => { const n = new Set(s); ids.forEach((i) => (on ? n.add(i) : n.delete(i))); return n; });
 
   const visible = (props.data ?? []).filter((p) => show === 'all' || p.status === 'ACTIVE' || p.status === 'DRAFT');
   const inGroup = (p: Property, group: string) => (p.location ?? OTHER) === group;
@@ -96,6 +110,15 @@ export function ApartmentsPage() {
       await patch(`/admin/apartments/rooms/${r.id}`, { nightlyRateMinor: kobo });
       await props.reload();
     }, `${r.name}: nightly rate ${formatNaira(kobo)}`);
+
+  const units = visible.filter((p) => location === 'all' || inGroup(p, location)).flatMap((p) => p.units);
+  const chosen = units.filter((u) => picked.has(u.id));
+  const changeMany = (body: object, message: string) =>
+    run(async () => {
+      await Promise.all(chosen.map((u) => patch(`/admin/apartments/units/${u.id}`, body)));
+      setPicked(new Set());
+      await props.reload();
+    }, message);
 
   const toggleUnit = (u: Unit) =>
     run(async () => {
@@ -133,29 +156,32 @@ export function ApartmentsPage() {
           const cover = p.images.find((i) => !i.unitId) ?? p.images[0];
           return (
             <div className="card" key={p.id}>
-              <div className="card-pad" style={{ display: 'flex', gap: 14, alignItems: 'center', borderBottom: '1px solid var(--border)' }}>
+              <div className="card-pad" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', borderBottom: '1px solid var(--border)' }}>
                 {cover ? <img src={cover.url} alt="" style={{ width: 72, height: 54, objectFit: 'cover', borderRadius: 6 }} /> : null}
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: '1 1 240px', minWidth: 0 }}>
                   <h2>{p.name} <StatusPill status={p.status} /></h2>
                   <div className="muted small">{p.addressLine} · {p.city}, {p.state} · check-in {p.checkInTime}, check-out {p.checkOutTime}</div>
                 </div>
                 <button className="btn sm" onClick={() => setEditProp(p)}>Edit property</button>
                 <button className="btn sm" onClick={() => setPhotos({ owner: 'property', id: p.id })}>Property photos</button>
                 <button className="btn sm" onClick={() => setEditUnit({ property: p })}>+ Add unit</button>
+                <button className="icon-del" title="Delete this property" aria-label={`Delete ${p.name}`} onClick={() => (p.units.length ? ask(`Delete ${p.name} and its ${p.units.length} unit${p.units.length === 1 ? '' : 's'}? You can put it back from Recently deleted.`, () => void trashProperty([p.id], p.name), 'Delete') : void trashProperty([p.id], p.name))}><Trash2 size={15} aria-hidden="true" /></button>
               </div>
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Unit</th><th className="num">Beds</th><th className="num">Baths</th><th className="num">Guests</th>
-                      <th className="num">Per night</th><th className="num">Caution deposit</th><th>Condition</th><th>Status</th><th></th>
+                      <th className="tick"><Check checked={p.units.length > 0 && p.units.every((u) => picked.has(u.id))} some={p.units.some((u) => picked.has(u.id))} label={`Select all units in ${p.name}`} onChange={() => flip(p.units.map((u) => u.id), !p.units.every((u) => picked.has(u.id)))} /></th>
+                      <SortTh label="Unit" k="name" sort={sort} onSort={setSort} /><SortTh label="Beds" k="beds" num sort={sort} onSort={setSort} /><SortTh label="Baths" k="baths" num sort={sort} onSort={setSort} /><SortTh label="Guests" k="guests" num sort={sort} onSort={setSort} />
+                      <SortTh label="Per night" k="rate" num first="desc" sort={sort} onSort={setSort} /><SortTh label="Caution deposit" k="caution" num first="desc" sort={sort} onSort={setSort} /><SortTh label="Condition" k="condition" sort={sort} onSort={setSort} /><SortTh label="Status" k="status" sort={sort} onSort={setSort} /><th></th>
                     </tr>
                   </thead>
                   <tbody>
                     {p.units.length === 0 && <tr><td colSpan={10} className="muted">No units yet.</td></tr>}
-                    {p.units.map((u) => (
+                    {sortRows(p.units, value[sort.key], sort.dir).map((u) => (
                       <Fragment key={u.id}>
-                      <tr>
+                      <tr className={picked.has(u.id) ? 'on' : undefined}>
+                        <td className="tick"><Check checked={picked.has(u.id)} label={`Select ${u.name}`} onChange={() => flip([u.id], !picked.has(u.id))} /></td>
                         <td><strong>{u.name}</strong><div className="muted small">{u.code}</div></td>
                         <td className="num">{u.bedrooms}</td>
                         <td className="num">{u.bathrooms}</td>
@@ -170,14 +196,14 @@ export function ApartmentsPage() {
                             <button className="btn sm" onClick={() => setPhotos({ owner: 'unit', id: u.id })}>Photos</button>
                             <button className="btn sm" onClick={() => setEditRoom({ unit: u })}>+ Add room</button>
                             <button className="btn sm" onClick={() => setBlockUnit(u)}>Block dates</button>
-                            <button className={`btn sm ${u.status === 'ACTIVE' ? 'danger' : ''}`} onClick={() => void toggleUnit(u)}>
-                              {u.status === 'ACTIVE' ? 'Switch off' : 'Switch on'}
-                            </button>
+                            <button className="btn sm" onClick={() => void toggleUnit(u)}>{u.status === 'ACTIVE' ? 'Switch off' : 'Switch on'}</button>
+                            <button className="icon-del" title="Delete" aria-label={`Delete ${u.name}`} onClick={() => void trashUnit([u.id], u.name)}><Trash2 size={15} aria-hidden="true" /></button>
                           </div>
                         </td>
                       </tr>
                       {u.rooms.map((r) => (
                         <tr key={r.id} style={{ background: 'var(--surface-2, rgba(0,0,0,0.02))' }}>
+                          <td></td>
                           <td style={{ paddingLeft: 28 }}>{r.name}<div className="muted small">Bookable on its own</div></td>
                           <td className="num">1</td>
                           <td className="num"></td>
@@ -186,7 +212,7 @@ export function ApartmentsPage() {
                           <td className="num">{formatNaira(r.cautionDepositMinor)}</td>
                           <td><Pill tone={READINESS[r.readiness].tone}>{READINESS[r.readiness].label}</Pill>{r.readinessNote && <div className="muted small">{r.readinessNote}</div>}</td>
                           <td><InAppPill inApp={r.inApp} /><div style={{ marginTop: 4 }}><StatusPill status={r.status} /></div></td>
-                          <td><div className="row-actions"><button className="btn sm" onClick={() => setEditRoom({ unit: u, room: r })}>Edit</button></div></td>
+                          <td><div className="row-actions"><button className="btn sm" onClick={() => setEditRoom({ unit: u, room: r })}>Edit</button><button className="icon-del" title="Delete" aria-label={`Delete ${r.name}`} onClick={() => void trashRoom([r.id], r.name)}><Trash2 size={15} aria-hidden="true" /></button></div></td>
                         </tr>
                       ))}
                       </Fragment>
@@ -200,6 +226,13 @@ export function ApartmentsPage() {
       </div>
       </section>
       ))}
+      {dialog}
+      <SelectionBar count={chosen.length} onClear={() => setPicked(new Set())} label="Actions for units">
+        <button className="btn sm" onClick={() => void changeMany({ status: 'ACTIVE' }, 'Switched on')}>Switch on</button>
+        <button className="btn sm" onClick={() => void changeMany({ status: 'INACTIVE' }, 'Switched off')}>Switch off</button>
+        <select aria-label="Condition" value="" onChange={(e) => void changeMany({ readiness: e.target.value }, 'Condition updated')}><option value="" disabled>Set condition…</option>{READINESS_KEYS.map((k) => <option key={k} value={k}>{READINESS[k].label}</option>)}</select>
+        <button className="btn sm danger" onClick={() => void trashUnit(chosen.map((u) => u.id), `${chosen.length} unit${chosen.length === 1 ? '' : 's'}`).then(() => setPicked(new Set()))}>Delete {chosen.length} unit{chosen.length === 1 ? '' : 's'}</button>
+      </SelectionBar>
       {editProp && <PropertyForm property={editProp === 'new' ? undefined : editProp} onClose={() => setEditProp(null)} onSaved={() => { setEditProp(null); void props.reload(); }} />}
       {editUnit && <UnitForm {...editUnit} onClose={() => setEditUnit(null)} onSaved={() => { setEditUnit(null); void props.reload(); }} />}
       {blockUnit && <BlockForm unit={blockUnit} onClose={() => setBlockUnit(null)} />}

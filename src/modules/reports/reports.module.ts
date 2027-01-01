@@ -6,6 +6,7 @@ import { CurrentUser, RequirePermissions } from '../../common/decorators/auth.de
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuthUser } from '../access/auth-user';
 import { P } from '../access/permissions';
+import { realMoney } from '../payments/real-money';
 import { DivisionsService } from '../divisions/divisions.service';
 
 class ReportQueryDto {
@@ -33,21 +34,21 @@ export class ReportsService {
       divisionIds = [d.id];
     }
     const divisionWhere = divisionIds ? { in: divisionIds } : undefined;
-    const paidWhere: Prisma.PaymentWhereInput = { status: 'SUCCESS', paidAt: { gte: from, lt: to }, divisionId: divisionWhere };
+    const paidWhere: Prisma.PaymentWhereInput = { ...realMoney(), status: 'SUCCESS', paidAt: { gte: from, lt: to }, divisionId: divisionWhere };
 
     const [byDivision, byPurpose, refunds, orderCounts, topProducts, reservations] = await Promise.all([
       this.prisma.payment.groupBy({ by: ['divisionId'], where: paidWhere, _sum: { amountMinor: true, refundedMinor: true, feesMinor: true }, _count: true }),
       this.prisma.payment.groupBy({ by: ['purpose'], where: paidWhere, _sum: { amountMinor: true }, _count: true }),
-      this.prisma.refund.aggregate({ where: { status: 'PROCESSED', processedAt: { gte: from, lt: to }, payment: { divisionId: divisionWhere } }, _sum: { amountMinor: true }, _count: true }),
-      this.prisma.order.groupBy({ by: ['status'], where: { createdAt: { gte: from, lt: to }, divisionId: divisionWhere }, _count: true }),
+      this.prisma.refund.aggregate({ where: { status: 'PROCESSED', processedAt: { gte: from, lt: to }, payment: { ...realMoney(), divisionId: divisionWhere } }, _sum: { amountMinor: true }, _count: true }),
+      this.prisma.order.groupBy({ by: ['status'], where: { archivedAt: null, createdAt: { gte: from, lt: to }, divisionId: divisionWhere }, _count: true }),
       this.prisma.orderItem.groupBy({
         by: ['sku', 'productName', 'variantName'],
-        where: { order: { paidAt: { gte: from, lt: to }, divisionId: divisionWhere } },
+        where: { order: { archivedAt: null, paidAt: { gte: from, lt: to }, divisionId: divisionWhere } },
         _sum: { quantity: true, lineTotalMinor: true },
         orderBy: { _sum: { lineTotalMinor: 'desc' } },
         take: 10,
       }),
-      this.prisma.reservation.groupBy({ by: ['status'], where: { createdAt: { gte: from, lt: to } }, _count: true, _sum: { nights: true } }),
+      this.prisma.reservation.groupBy({ by: ['status'], where: { deletedAt: null, createdAt: { gte: from, lt: to } }, _count: true, _sum: { nights: true } }),
     ]);
 
     const names = new Map((await this.divisions.all()).map((d) => [d.id, d.name]));
@@ -85,7 +86,7 @@ export class ReportsService {
     const from = new Date(to.getTime() - 30 * 86_400_000);
 
     const productWhere: Prisma.ProductWhereInput = { divisionId, status: ProductStatus.ACTIVE, verification: notSample };
-    const unitWhere: Prisma.ApartmentUnitWhereInput = { status: { not: ListingStatus.INACTIVE }, verification: notSample, property: { divisionId, status: ListingStatus.ACTIVE } };
+    const unitWhere: Prisma.ApartmentUnitWhereInput = { deletedAt: null, status: { not: ListingStatus.INACTIVE }, verification: notSample, property: { divisionId, status: ListingStatus.ACTIVE } };
     const spaWhere: Prisma.SpaTreatmentWhereInput = { divisionId, isActive: true, verification: notSample };
     const vehicleWhere: Prisma.VehicleWhereInput = { divisionId, status: { in: [VehicleStatus.AVAILABLE, VehicleStatus.RESERVED] }, verification: notSample };
     const serviceWhere: Prisma.ServiceOfferingWhereInput = { divisionId, isActive: true, verification: notSample };
@@ -101,7 +102,7 @@ export class ReportsService {
         where: { location: { divisionId, isActive: true }, variant: { isActive: true, product: productWhere } },
         select: { quantityOnHand: true, quantityReserved: true, reorderLevel: true, variant: { select: { recordedStockQty: true, product: { select: { listedAvailability: true } } } } },
       }),
-      this.prisma.payment.groupBy({ by: ['divisionId'], where: { status: 'SUCCESS', paidAt: { gte: from, lt: to }, divisionId }, _sum: { amountMinor: true, refundedMinor: true } }),
+      this.prisma.payment.groupBy({ by: ['divisionId'], where: { ...realMoney(), status: 'SUCCESS', paidAt: { gte: from, lt: to }, divisionId }, _sum: { amountMinor: true, refundedMinor: true } }),
       Promise.all([
         this.prisma.product.count({ where: { ...productWhere, ...confirmed } }),
         this.prisma.apartmentUnit.count({ where: { ...unitWhere, ...confirmed } }),

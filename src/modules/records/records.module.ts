@@ -80,12 +80,12 @@ export class RecordsService {
       return Object.fromEntries(Object.values(RecordVerification).map((v) => [v, rows.find((r) => r.verification === v)?._count ?? 0]));
     };
     const [products, units, vehicles, treatments, offerings, zones] = await Promise.all([
-      by('product', { status: { not: ProductStatus.ARCHIVED } }),
-      by('apartmentUnit', { status: { not: ListingStatus.ARCHIVED } }),
-      by('vehicle'),
-      by('spaTreatment'),
-      by('serviceOffering'),
-      by('deliveryZone'),
+      by('product', { deletedAt: null, status: { not: ProductStatus.ARCHIVED } }),
+      by('apartmentUnit', { deletedAt: null, status: { not: ListingStatus.ARCHIVED } }),
+      by('vehicle', { deletedAt: null }),
+      by('spaTreatment', { deletedAt: null }),
+      by('serviceOffering', { deletedAt: null }),
+      by('deliveryZone', { deletedAt: null }),
     ]);
 
     const real = { verification: { not: RecordVerification.DEV_SAMPLE } };
@@ -99,7 +99,7 @@ export class RecordsService {
          WHERE p.verification <> 'DEV_SAMPLE' AND p.status <> 'ARCHIVED'
          GROUP BY v.sku, p.name HAVING COALESCE(SUM(s.quantity_on_hand), 0) = 0 ORDER BY p.name`,
       this.prisma.product.findMany({ where: { ...real, status: { not: ProductStatus.ARCHIVED }, images: { none: {} } }, select: { name: true } }),
-      this.prisma.apartmentUnit.findMany({ where: { ...real, images: { none: {} } }, select: { name: true, code: true } }),
+      this.prisma.apartmentUnit.findMany({ where: { ...real, deletedAt: null, images: { none: {} } }, select: { name: true, code: true } }),
       this.prisma.vehicle.findMany({ where: { ...real, status: { in: ['AVAILABLE', 'RESERVED'] }, images: { none: {} } }, select: { make: true, model: true } }),
       this.prisma.vehicle.findMany({ where: { ...real, status: { in: ['AVAILABLE', 'RESERVED'] }, depositMinor: null }, select: { make: true, model: true } }),
       this.prisma.spaPractitioner.count({ where: { isActive: true, displayName: { not: { startsWith: '[DEV SAMPLE]' } } } }),

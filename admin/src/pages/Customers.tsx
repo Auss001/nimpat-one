@@ -1,79 +1,65 @@
-import { useEffect, useState } from 'react';
-import { contactPhone, get } from '../api';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { contactPhone, downloadFile, get, post } from '../api';
 import { useAccess } from '../access';
-import { BulkBar, PageCheck, RowCheck, useSelection } from '../components/BulkTools';
-import { Loading, PageHead, Pill, Tabs, useLoad } from '../components/ui';
+import { DataTable, type Column, useServerList } from '../components/DataTable';
+import { day, PageHead, Pill, Tabs, useAction, useConfirm, useLoad } from '../components/ui';
+
+const PAGE = 50;
+const email = (c: any): string => (c.isGuest ? c.contactEmail : c.email) ?? '';
+const fullName = (c: any) => [c.customerProfile?.firstName, c.customerProfile?.lastName].filter(Boolean).join(' ');
+const COLUMNS: Column<any>[] = [
+  { key: 'name', label: 'Name', value: fullName, title: true, cell: (c) => <strong>{fullName(c) || '—'}</strong> },
+  { key: 'email', label: 'Email', value: email, cell: (c) => <><a href={`mailto:${email(c)}`}>{email(c)}</a> {!c.isGuest && !c.emailVerifiedAt && <Pill tone="amber">Not confirmed</Pill>}</> },
+  { key: 'phone', label: 'Phone', sortable: false, value: contactPhone, cell: (c) => (contactPhone(c) ? <a href={`tel:${contactPhone(c)}`}>{contactPhone(c)}</a> : '—') },
+  { key: 'points', label: 'Royalty', first: 'desc', value: (c) => (c.isGuest ? null : Number(c.loyaltyAccount?.pointsBalance ?? 0)), cell: (c) => (c.isGuest ? <span className="muted">Guest</span> : `${Number(c.loyaltyAccount?.pointsBalance ?? 0).toLocaleString('en-NG')} points`) },
+  { key: 'orders', label: 'Orders', num: true, first: 'desc', value: (c) => c._count.orders },
+  { key: 'apartments', label: 'Stays', num: true, first: 'desc', value: (c) => c._count.reservations },
+  { key: 'joined', label: 'Joined', first: 'desc', value: (c) => c.createdAt, cell: (c) => <span className="small">{day(c.createdAt)}</span> },
+];
 
 export function CustomersPage() {
-  const [text, setText] = useState('');
-  const [q, setQ] = useState('');
-  const [page, setPage] = useState(1);
+  const [params] = useSearchParams();
   const [kind, setKind] = useState<'' | 'members' | 'guests'>('');
-  useEffect(() => {
-    const t = setTimeout(() => {
-      setQ(text.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [text]);
-  const sel = useSelection();
+  const list = useServerList({ key: 'joined', dir: 'desc' }, params.get('q') ?? '');
   const { me } = useAccess();
+  const { run } = useAction();
+  const { ask, dialog } = useConfirm();
   // Deleting customers is for group-wide administrators only (the server checks this too).
   const canDelete = !!me?.permissions['roles:assign']?.includes('*');
-  useEffect(() => sel.clear(), [q, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = useLoad(() => get<{ data: any[]; members: number; meta: { total: number; totalPages: number } }>(`/admin/customers?pageSize=50&page=${page}${kind ? `&kind=${kind}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`), [q, page, kind]);
+  const customers = useLoad(() => get<{ data: any[]; members: number; meta: { total: number; totalPages: number } }>(`/admin/customers?pageSize=${PAGE}&${list.query}${kind ? `&kind=${kind}` : ''}`), [list.query, kind]);
+  const filter = { ...(kind ? { kind } : {}), ...(list.q ? { q: list.q } : {}) };
+  // Unlike everything else, this erases someone's personal details for good, so it asks once.
+  const remove = (ids: string[], what: string, all: boolean) =>
+    ask(`Delete ${what}? Names, emails, phones and addresses are erased and cannot be brought back. Past orders and payments stay, without a name.`, () =>
+      void run(async () => {
+        await post('/admin/customers/bulk-delete', all ? { allMatching: true, filter } : { ids });
+        await customers.reload();
+      }, `${what} deleted`), 'Delete');
+  const d = customers.data;
   return (
     <>
-      <PageHead title="Customers" subtitle={list.data ? `${list.data.meta.total} ${list.data.meta.total === 1 ? 'person' : 'people'} shown. ${list.data.members} Royalty ${list.data.members === 1 ? 'Member' : 'Members'}.` : undefined} />
+      <PageHead title="Customers" subtitle={d ? `${d.members.toLocaleString('en-NG')} Royalty ${d.members === 1 ? 'Member' : 'Members'}, and everyone who bought as a guest.` : undefined} />
       <div className="toolbar">
-        <Tabs value={kind} onChange={(v) => { setKind(v); setPage(1); }} options={[{ value: '', label: 'Everyone' }, { value: 'members', label: 'Royalty Members' }, { value: 'guests', label: 'Guests' }]} />
-        <input className="search" placeholder="Search name, email or phone" value={text} onChange={(e) => setText(e.target.value)} />
+        <Tabs value={kind} onChange={(v) => { setKind(v); list.setPage(1); }} options={[{ value: '', label: 'Everyone' }, { value: 'members', label: 'Royalty Members' }, { value: 'guests', label: 'Guests' }]} />
       </div>
-      {list.data && (
-        <BulkBar
-          sel={sel}
-          pageIds={list.data.data.map((c) => c.id)}
-          total={list.data.meta.total}
-          noun={['customer', 'customers']}
-          exportPath="/admin/customers/export"
-          exportName={`nimpat-customers-${new Date().toISOString().slice(0, 10)}.csv`}
-          deletePath="/admin/customers/bulk-delete"
-          filter={{ q: q || undefined, kind: kind || undefined }}
-          deleteNote="Each customer is deleted as if they deleted their own account: name, email, phone and addresses are erased and they can no longer sign in. Their past orders, bookings and payments stay as financial records, without a name."
-          canDelete={canDelete}
-          onDone={() => void list.reload()}
-        />
-      )}
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th style={{ width: 34 }}><PageCheck sel={sel} pageIds={list.data.data.map((c) => c.id)} label="Select all customers on this page" /></th><th>Name</th><th>Email</th><th>Phone</th><th>Royalty</th><th className="num">Orders</th><th className="num">Apartments</th><th>Joined</th></tr></thead>
-            <tbody>
-              {list.data.data.length === 0 && <tr><td colSpan={8} className="empty">No customers found.</td></tr>}
-              {list.data.data.map((c) => (
-                <tr key={c.id}>
-                  <td><RowCheck sel={sel} id={c.id} label="Select this customer" /></td>
-                  <td><strong>{[c.customerProfile?.firstName, c.customerProfile?.lastName].filter(Boolean).join(' ') || '—'}</strong></td>
-                  <td><a href={`mailto:${c.isGuest ? c.contactEmail : c.email}`}>{c.isGuest ? c.contactEmail : c.email}</a> {c.isGuest ? <Pill tone="blue">Guest</Pill> : !c.emailVerifiedAt && <Pill tone="amber">Not confirmed</Pill>}</td>
-                  <td>{contactPhone(c) ? <a href={`tel:${contactPhone(c)}`}>{contactPhone(c)}</a> : '—'}</td>
-                  <td>{c.isGuest ? <span className="muted small">Guest</span> : <><Pill tone="orange">Member</Pill> <span className="small">{Number(c.loyaltyAccount?.pointsBalance ?? 0).toLocaleString('en-NG')} pts</span>{c.loyaltyAccount?.lifetimeEarned ? <div className="muted small">{Number(c.loyaltyAccount.lifetimeEarned).toLocaleString('en-NG')} earned in all</div> : null}</>}</td>
-                  <td className="num">{c._count.orders}</td>
-                  <td className="num">{c._count.reservations}</td>
-                  <td className="small">{new Date(c.createdAt).toLocaleDateString('en-NG', { dateStyle: 'medium' })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {list.data && list.data.meta.totalPages > 1 && (
-        <div className="toolbar" style={{ marginTop: 12 }}>
-          <button className="btn sm" disabled={page <= 1} onClick={() => setPage((n) => n - 1)}>Previous</button>
-          <span className="muted small">Page {page} of {list.data.meta.totalPages}</span>
-          <button className="btn sm" disabled={page >= list.data.meta.totalPages} onClick={() => setPage((n) => n + 1)}>Next</button>
-        </div>
-      )}
+      {dialog}
+      <DataTable
+        scope={kind}
+        rows={d?.data}
+        loading={customers.loading}
+        error={customers.error}
+        columns={COLUMNS}
+        id={(c) => c.id}
+        name={(c) => fullName(c) || email(c)}
+        noun={['customer', 'customers']}
+        empty="No customers here."
+        search="Search name, email or phone"
+        server={list.bind(d?.meta, PAGE)}
+        exportName="nimpat-customers"
+        onExport={() => downloadFile(`/admin/customers/export?${new URLSearchParams(filter)}`, `nimpat-customers-${new Date().toISOString().slice(0, 10)}.csv`)}
+        onDelete={canDelete ? remove : undefined}
+      />
     </>
   );
 }

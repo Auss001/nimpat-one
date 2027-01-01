@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { contactEmail, contactPhone, get, patch } from '../api';
-import { Loading, PageHead, StatusPill, Tabs, useAction, useConfirm, useLoad } from '../components/ui';
+import { useAccess } from '../access';
+import { contactEmail, contactPhone, getAll, patch } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
+import { day, PageHead, StatusPill, Tabs, useAction, useConfirm, useLoad } from '../components/ui';
 import { formatNaira } from '../money';
 
 interface Reservation {
@@ -13,6 +16,7 @@ interface Reservation {
   guests: number;
   status: string;
   paymentStatus: string;
+  createdAt: string;
   amountPaidMinor: number;
   depositRequiredMinor: number;
   totalMinor: number;
@@ -26,17 +30,31 @@ const ACTIONS: Record<string, { to: string; label: string; danger?: boolean }[]>
   CHECKED_IN: [{ to: 'COMPLETED', label: 'Check out' }],
 };
 
-type Filter = 'CONFIRMED' | 'CHECKED_IN' | 'HOLD' | '';
+const guest = (r: Reservation) => (r.user.customerProfile ? `${r.user.customerProfile.firstName} ${r.user.customerProfile.lastName}` : contactEmail(r.user));
+const COLUMNS: Column<Reservation>[] = [
+  { key: 'number', label: 'Reservation', title: true, value: (r) => r.reservationNumber, cell: (r) => <strong className="mono">{r.reservationNumber}</strong> },
+  { key: 'guest', label: 'Guest', value: guest, cell: (r) => <>{guest(r)}<div className="muted small">{contactPhone(r.user) ?? contactEmail(r.user)}</div></> },
+  { key: 'flat', label: 'Apartment', value: (r) => `${r.unit.property.name} ${r.unit.name} ${r.room?.name ?? ''}`, cell: (r) => <>{r.room ? `${r.room.name}, ${r.unit.name}` : r.unit.name}<div className="muted small">{r.unit.property.name}{r.room ? ' · one room' : ''}</div></> },
+  { key: 'arrives', label: 'Arrives', first: 'desc', value: (r) => r.checkIn, cell: (r) => <span className="small">{day(r.checkIn)}</span> },
+  { key: 'leaves', label: 'Leaves', first: 'desc', value: (r) => r.checkOut, cell: (r) => <span className="small">{day(r.checkOut)}<div className="muted">{r.nights} night{r.nights > 1 ? 's' : ''} · {r.guests} guest{r.guests > 1 ? 's' : ''}</div></span> },
+  { key: 'total', label: 'Total', num: true, money: true, first: 'desc', value: (r) => r.totalMinor, cell: (r) => formatNaira(r.totalMinor) },
+  { key: 'paid', label: 'Paid', num: true, money: true, first: 'desc', value: (r) => r.amountPaidMinor, cell: (r) => <>{formatNaira(r.amountPaidMinor)}{r.depositRequiredMinor > 0 && <div className="muted small">deposit {formatNaira(r.depositRequiredMinor)}</div>}</> },
+  { key: 'payment', label: 'Payment', value: (r) => r.paymentStatus, cell: (r) => <StatusPill status={r.paymentStatus} /> },
+  { key: 'status', label: 'Status', value: (r) => r.status, cell: (r) => <StatusPill status={r.status} /> },
+];
+
+type Filter = 'upcoming' | 'CONFIRMED' | 'CHECKED_IN' | 'HOLD' | 'all';
 
 export function ReservationsPage() {
-  const [status, setStatus] = useState<Filter>('CONFIRMED');
+  const { can } = useAccess();
+  const [filter, setFilter] = useState<Filter>('upcoming');
   const today = new Date().toISOString().slice(0, 10);
-  const list = useLoad(
-    () => get<{ data: Reservation[] }>(`/admin/apartments/reservations?pageSize=100&from=${today}${status ? `&status=${status}` : ''}`).then((r) => r.data),
-    [status],
-  );
+  // "All" also covers past stays and bookings that lapsed.
+  const query = filter === 'all' ? '' : `?from=${today}${filter === 'upcoming' ? '' : `&status=${filter}`}`;
+  const list = useLoad(() => getAll<Reservation>(`/admin/apartments/reservations${query}`).then((r) => (filter === 'upcoming' ? r.filter((x) => !['CANCELLED', 'EXPIRED'].includes(x.status)) : r)), [filter]);
   const { run, busy } = useAction();
   const { ask, dialog } = useConfirm();
+  const trash = useTrash('reservation', list.reload);
   const move = (r: Reservation, to: string, label: string) =>
     run(async () => {
       await patch(`/admin/apartments/reservations/${r.id}/status`, { status: to });
@@ -45,44 +63,30 @@ export function ReservationsPage() {
 
   return (
     <>
-      <PageHead title="Apartment reservations" subtitle="Upcoming and current stays. Unpaid holds expire automatically. Approve applies only when the payment rules require staff approval." />
+      <PageHead title="Apartment reservations" subtitle="Unpaid holds expire by themselves. Approve is only for holds whose payment rules ask for staff approval." />
       <div className="toolbar">
-        <Tabs<Filter>
-          value={status}
-          onChange={setStatus}
-          options={[{ value: 'CONFIRMED', label: 'Confirmed' }, { value: 'CHECKED_IN', label: 'In house' }, { value: 'HOLD', label: 'Awaiting payment' }, { value: '', label: 'All upcoming' }]}
-        />
+        <Tabs<Filter> value={filter} onChange={setFilter} options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'CONFIRMED', label: 'Confirmed' }, { value: 'CHECKED_IN', label: 'In house' }, { value: 'HOLD', label: 'On hold' }, { value: 'all', label: 'All, with past' }]} />
       </div>
       {dialog}
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Reservation</th><th>Guest</th><th>Apartment</th><th>Stay</th><th className="num">Total</th><th className="num">Paid</th><th>Status</th><th>Payment</th><th></th></tr></thead>
-            <tbody>
-              {list.data.length === 0 && <tr><td colSpan={9} className="empty">No reservations.</td></tr>}
-              {list.data.map((r) => (
-                <tr key={r.id}>
-                  <td className="mono">{r.reservationNumber}</td>
-                  <td>{r.user.customerProfile ? `${r.user.customerProfile.firstName} ${r.user.customerProfile.lastName}` : contactEmail(r.user)}<div className="muted small">{contactPhone(r.user) ?? contactEmail(r.user)}</div></td>
-                  <td>{r.room ? `${r.room.name}, ${r.unit.name}` : r.unit.name}<div className="muted small">{r.unit.property.name}{r.room ? ' · one room' : ''}</div></td>
-                  <td className="small">{r.checkIn.slice(0, 10)} → {r.checkOut.slice(0, 10)}<div className="muted">{r.nights} night{r.nights > 1 ? 's' : ''} · {r.guests} guest{r.guests > 1 ? 's' : ''}</div></td>
-                  <td className="num">{formatNaira(r.totalMinor)}</td>
-                  <td className="num">{formatNaira(r.amountPaidMinor)}{r.depositRequiredMinor > 0 && <div className="muted small">deposit {formatNaira(r.depositRequiredMinor)}</div>}</td>
-                  <td><StatusPill status={r.status} /></td>
-                  <td><StatusPill status={r.paymentStatus} /></td>
-                  <td><div className="row-actions">
-                    {(ACTIONS[r.status] ?? []).map((a) => (
-                      <button key={a.to} className={`btn sm ${a.danger ? 'danger' : 'primary'}`} disabled={busy}
-                        onClick={() => (a.danger ? ask(`Cancel ${r.reservationNumber}? The guest will be notified.`, () => void move(r, a.to, a.label), 'Cancel reservation') : void move(r, a.to, a.label))}>{a.label}</button>
-                    ))}
-                  </div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        key={filter}
+        rows={list.data}
+        loading={list.loading}
+        error={list.error}
+        columns={COLUMNS}
+        id={(r) => r.id}
+        name={(r) => r.reservationNumber}
+        noun={['reservation', 'reservations']}
+        empty="No reservations here."
+        initialSort={{ key: 'arrives', dir: filter === 'all' ? 'desc' : 'asc' }}
+        search="Search guest, flat or number"
+        exportName="nimpat-reservations"
+        actions={(r) => (ACTIONS[r.status] ?? []).map((a) => (
+          <button key={a.to} className={`btn sm ${a.danger ? 'danger' : 'primary'}`} disabled={busy}
+            onClick={() => (a.danger ? ask(`Cancel ${r.reservationNumber}? The guest will be notified.`, () => void move(r, a.to, a.label), 'Cancel reservation') : void move(r, a.to, a.label))}>{a.label}</button>
+        ))}
+        onDelete={can({ any: ['bookings:manage'], division: 'luxury-apartments' }) ? trash : undefined}
+      />
     </>
   );
 }

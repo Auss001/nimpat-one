@@ -25,6 +25,7 @@ import { P } from '../access/permissions';
 import { AuditService } from '../audit/audit.service';
 import { DeliveryService } from '../delivery/delivery.service';
 import { DivisionsService } from '../divisions/divisions.service';
+import { TrashService } from '../trash/trash.module';
 import { InventoryService, InsufficientStockException, StockLine } from '../inventory/inventory.service';
 import { NotificationsService, NotifyInput } from '../notifications/notifications.service';
 import { PayableContext, PayableHandler, PayableRegistry } from '../payments/payable.registry';
@@ -101,6 +102,7 @@ export class OrdersService implements OnModuleInit, PayableHandler {
     private readonly notifications: NotificationsService,
     private readonly payables: PayableRegistry,
     private readonly policies: PaymentPolicyService,
+    private readonly trash: TrashService,
   ) {}
 
   onModuleInit(): void {
@@ -384,12 +386,12 @@ export class OrdersService implements OnModuleInit, PayableHandler {
     return where;
   }
 
-  async adminList(user: AuthUser, q: PaginationQueryDto & AdminOrderFilter) {
+  async adminList(user: AuthUser, q: PaginationQueryDto & AdminOrderFilter & { sort?: string; dir?: 'asc' | 'desc' }) {
     const where = await this.adminWhere(user, q);
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.order.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: orderSort(q.sort, q.dir),
         ...pageArgs(q),
         include: { user: { select: { id: true, email: true, isGuest: true, contactEmail: true, contactPhone: true, phone: true } }, delivery: { select: { status: true } }, _count: { select: { items: true } } },
       }),
@@ -420,47 +422,12 @@ export class OrdersService implements OnModuleInit, PayableHandler {
       ]));
   }
 
-  /**
-   * Deletes orders nobody paid for (waiting for payment, cancelled or expired, with no money received or being checked).
-   * Their reserved stock goes back first. Anything paid, being delivered or with a transfer receipt is never deleted:
-   * it is a financial record, and is listed as skipped with the reason.
-   */
+  /** Deletes the picked orders, or every order matching the list's filters. They can be put back from "Recently deleted". */
   async adminBulkDelete(user: AuthUser, dto: { ids?: string[]; allMatching?: boolean; filter?: AdminOrderFilter }) {
     let ids = dto.ids ?? [];
     if (dto.allMatching) ids = (await this.prisma.order.findMany({ where: await this.adminWhere(user, dto.filter ?? {}), select: { id: true }, take: 1000 })).map((o) => o.id);
     if (!ids.length) throw new BadRequestException('Pick at least one order');
-    const orders = await this.prisma.order.findMany({
-      where: { id: { in: ids } },
-      include: { items: true, payments: { select: { id: true, status: true, _count: { select: { refunds: true, proofs: true } } } }, _count: { select: { stockMovements: true } } },
-    });
-    const deletable: OrderStatus[] = [OrderStatus.PENDING, OrderStatus.CANCELLED, OrderStatus.EXPIRED];
-    const moneyStates: PaymentStatus[] = [PaymentStatus.SUCCESS, PaymentStatus.AWAITING_VERIFICATION, PaymentStatus.REVERSED];
-    let deleted = 0;
-    const skipped: { orderNumber: string; reason: string }[] = [];
-    for (const o of orders) {
-      if (!user.can(P.ordersManage, o.divisionId)) { skipped.push({ orderNumber: o.orderNumber, reason: 'Not your business' }); continue; }
-      if (!deletable.includes(o.status)) { skipped.push({ orderNumber: o.orderNumber, reason: 'It is already under way (' + o.status.toLowerCase().replace(/_/g, ' ') + ')' }); continue; }
-      if (o.amountPaidMinor > 0n || o.payments.some((p) => moneyStates.includes(p.status) || p._count.refunds > 0 || p._count.proofs > 0)) {
-        skipped.push({ orderNumber: o.orderNumber, reason: 'Money was paid or is being checked, so it is kept as a financial record' });
-        continue;
-      }
-      await this.prisma.$transaction(async (tx) => {
-        if (o.status === OrderStatus.PENDING && o.stockLocationId) {
-          await this.inventory.release(tx, o.stockLocationId, o.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })), o.id);
-        }
-        // Stock history is append-only, so an order that ever touched stock is cancelled and archived (gone from every
-        // list) rather than removed; one that never did is removed outright.
-        if (o._count.stockMovements > 0 || o.status === OrderStatus.PENDING && o.stockLocationId) {
-          await tx.order.update({ where: { id: o.id }, data: { status: o.status === OrderStatus.PENDING ? OrderStatus.CANCELLED : o.status, archivedAt: new Date() } });
-        } else {
-          await tx.payment.deleteMany({ where: { orderId: o.id } });
-          await tx.order.delete({ where: { id: o.id } });
-        }
-        await this.audit.record({ actorId: user.id, action: 'order.delete', entityType: 'order', entityId: o.id, divisionId: o.divisionId, changes: { orderNumber: o.orderNumber, status: o.status } }, tx);
-      });
-      deleted++;
-    }
-    return { deleted, skipped, notFound: ids.length - orders.length };
+    return this.trash.remove(user, 'order', ids);
   }
 
   async adminGet(user: AuthUser, id: string) {
@@ -671,6 +638,15 @@ export class OrdersService implements OnModuleInit, PayableHandler {
       return true;
     });
   }
+}
+
+/** The orders list, sorted by one of its columns. */
+function orderSort(sort = 'placed', dir: 'asc' | 'desc' = 'desc'): Prisma.OrderOrderByWithRelationInput[] {
+  const by: Record<string, Prisma.OrderOrderByWithRelationInput> = {
+    placed: { createdAt: dir }, number: { orderNumber: dir }, customer: { user: { email: dir } }, items: { items: { _count: dir } },
+    fulfilment: { fulfilmentType: dir }, total: { totalMinor: dir }, status: { status: dir }, payment: { paymentStatus: dir },
+  };
+  return [by[sort] ?? by.placed, { createdAt: 'desc' }, { id: 'asc' }];
 }
 
 /** Adds the computed outstanding balance to an order for API responses. */

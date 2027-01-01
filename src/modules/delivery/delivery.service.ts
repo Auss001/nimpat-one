@@ -87,7 +87,7 @@ export class DeliveryService {
   async setupAbujaRings(user: AuthUser, divisionId: string) {
     user.assertCan(P.deliveriesManage, divisionId);
     const now = new Date();
-    const existing = await this.prisma.deliveryZone.findMany({ where: { divisionId } });
+    const existing = await this.prisma.deliveryZone.findMany({ where: { divisionId, deletedAt: null } });
     const wide = existing.filter((z) => norm(z.state) === 'fct' && z.cities.length === 0);
     const payOnDelivery = wide.some((z) => z.payOnDeliveryEnabled);
     const confirmed = { verification: 'VERIFIED' as const, verifiedAt: now, verifiedById: user.id, isActive: true };
@@ -111,7 +111,7 @@ export class DeliveryService {
 
   listZones(divisionId: string, includeInactive = false) {
     return this.prisma.deliveryZone.findMany({
-      where: { divisionId, isActive: includeInactive ? undefined : true, verification: includeInactive ? undefined : 'VERIFIED' },
+      where: { deletedAt: null, divisionId, isActive: includeInactive ? undefined : true, verification: includeInactive ? undefined : 'VERIFIED' },
       orderBy: [{ state: 'asc' }, { name: 'asc' }],
     });
   }
@@ -145,7 +145,7 @@ export class DeliveryService {
     if (q.divisionId) user.assertCan(P.deliveriesManage, q.divisionId);
     const where: Prisma.DeliveryWhereInput = {
       status: q.status,
-      order: { divisionId: q.divisionId ?? (allowed ? { in: allowed } : undefined) },
+      order: { archivedAt: null, divisionId: q.divisionId ?? (allowed ? { in: allowed } : undefined) },
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.delivery.findMany({

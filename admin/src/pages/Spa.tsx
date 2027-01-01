@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { get, patch, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
 import { PhotoManager, type PhotoTarget } from '../components/PhotoManager';
-import { Field, InlinePrice, Loading, Modal, MoneyInput, PageHead, StatusPill, Tabs, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
+import { Field, InlinePrice, Modal, MoneyInput, PageHead, StatusPill, Tabs, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
 import { formatNaira, slugify } from '../money';
 
 interface Treatment {
@@ -59,78 +61,68 @@ export function SpaPage() {
 function Menu({ treatments }: { treatments: ReturnType<typeof useLoad<Treatment[]>> }) {
   const [editing, setEditing] = useState<Treatment | 'new' | null>(null);
   const [photos, setPhotos] = useState<PhotoTarget | null>(null);
-  const [q, setQ] = useState('');
+  const [category, setCategory] = useState('');
   const { run } = useAction();
-  const groups = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    const m = new Map<string, Treatment[]>();
-    for (const t of treatments.data ?? []) {
-      if (term && !t.name.toLowerCase().includes(term)) continue;
-      const k = t.category ?? 'Other';
-      m.set(k, [...(m.get(k) ?? []), t]);
-    }
-    return [...m.entries()];
-  }, [treatments.data, q]);
+  const trash = useTrash('treatment', treatments.reload);
+  const categories = useMemo(() => [...new Set((treatments.data ?? []).map((t) => t.category).filter(Boolean) as string[])].sort(), [treatments.data]);
+  const rows = useMemo(() => treatments.data?.filter((t) => !category || t.category === category), [treatments.data, category]);
 
   const update = (t: Treatment, body: Partial<Treatment>, msg: string) =>
     run(async () => {
       await patch(`/admin/spa/treatments/${t.id}`, body);
       await treatments.reload();
     }, msg);
+  const showAll = (list: Treatment[], isActive: boolean, clear: () => void) =>
+    run(async () => {
+      await Promise.all(list.map((t) => patch(`/admin/spa/treatments/${t.id}`, { isActive })));
+      clear();
+      await treatments.reload();
+    }, isActive ? 'Showing on the menu' : 'Hidden from the menu');
+
+  const columns: Column<Treatment>[] = [
+    { key: 'name', label: 'Treatment', title: true, value: (t) => t.name, cell: (t) => <div className="with-thumb">{t.imageUrl ? <img className="thumb" src={t.imageUrl} alt="" title="The photo customers see" /> : <div className="thumb" title="No photo" />}<strong>{t.name}</strong></div> },
+    { key: 'category', label: 'Group', value: (t) => t.category, cell: (t) => <span className="small">{t.category ?? 'Other'}</span> },
+    { key: 'duration', label: 'Duration', num: true, value: (t) => t.durationMinutes, cell: (t) => `${t.durationMinutes} min` },
+    { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (t) => t.priceMinor, cell: (t) => <InlinePrice minor={t.priceMinor} onSave={(k) => update(t, { priceMinor: k }, `${t.name}: ${formatNaira(k)}`)} /> },
+    { key: 'deposit', label: 'Online deposit', num: true, money: true, first: 'desc', value: (t) => t.depositMinor, cell: (t) => (t.depositMinor ? formatNaira(t.depositMinor) : <span className="muted">Pay at spa</span>) },
+    { key: 'home', label: 'At home', first: 'desc', value: (t) => (t.homeService ? 1 : 0), cell: (t) => (
+      <label className="switch-row small">
+        <input type="checkbox" checked={t.homeService} onChange={(e) => void update(t, { homeService: e.target.checked }, e.target.checked ? `${t.name} can now be booked at home` : `${t.name}: spa only`)} />
+        {t.homeService ? (t.homeFeeMinor ? `+${formatNaira(t.homeFeeMinor)}` : 'Yes, no fee') : 'No'}
+      </label>
+    ) },
+    { key: 'therapists', label: 'Therapists', num: true, first: 'desc', value: (t) => t._count.practitioners },
+    { key: 'app', label: 'In the app', value: (t) => (t.inApp?.live ? 'In the app' : `Hidden: ${t.inApp?.why ?? ''}`), cell: (t) => <InAppPill inApp={t.inApp} /> },
+  ];
 
   return (
     <>
-      <div className="toolbar">
-        <input className="search" placeholder="Search treatments" value={q} onChange={(e) => setQ(e.target.value)} />
-        <span className="muted small">{treatments.data?.length ?? 0} treatments</span>
-        <span style={{ flex: 1 }} />
-        <button className="btn primary" onClick={() => setEditing('new')}>+ Add treatment</button>
-      </div>
-      <Loading error={treatments.error} loading={treatments.loading && !treatments.data} />
-      {treatments.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead>
-              <tr><th>Treatment</th><th className="num">Duration</th><th className="num">Price</th><th className="num">Online deposit</th><th>At home</th><th className="num">Therapists</th><th>In the app</th><th></th></tr>
-            </thead>
-            <tbody>
-              {groups.map(([cat, list]) => [
-                <tr className="group-row" key={`g-${cat}`}><td colSpan={8}>{cat} · {list.length}</td></tr>,
-                ...list.map((t) => (
-                  <tr key={t.id}>
-                    <td><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{t.imageUrl ? <img className="thumb" src={t.imageUrl} alt="" title="The photo customers see" /> : <div className="thumb" title="No photo" />}<strong>{t.name}</strong></div></td>
-                    <td className="num">{t.durationMinutes} min</td>
-                    <td className="num"><InlinePrice minor={t.priceMinor} onSave={(k) => update(t, { priceMinor: k }, `${t.name}: ${formatNaira(k)}`)} /></td>
-                    <td className="num">{t.depositMinor ? formatNaira(t.depositMinor) : <span className="muted">Pay at spa</span>}</td>
-                    <td className="small">
-                      <label className="switch-row">
-                        <input type="checkbox" checked={t.homeService} onChange={(e) => void update(t, { homeService: e.target.checked }, e.target.checked ? `${t.name} can now be booked at home` : `${t.name}: spa only`)} />
-                        {t.homeService ? (t.homeFeeMinor ? `+${formatNaira(t.homeFeeMinor)}` : 'Yes, no fee') : 'No'}
-                      </label>
-                    </td>
-                    <td className="num">{t._count.practitioners || <span className="muted">0</span>}</td>
-                    <td><InAppPill inApp={t.inApp} /></td>
-                    <td>
-                      <div className="row-actions">
-                        <button className="btn sm" onClick={() => setEditing(t)}>Edit</button>
-                        <button className="btn sm" onClick={() => setPhotos({ owner: 'spa', id: t.id })}>Photo</button>
-                        <button className={`btn sm ${t.isActive ? 'danger' : ''}`} onClick={() => void update(t, { isActive: !t.isActive }, t.isActive ? `${t.name} removed from the menu` : `${t.name} is back on the menu`)}>
-                          {t.isActive ? 'Remove' : 'Restore'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {photos && <PhotoManager {...photos} onClose={() => setPhotos(null)} />}
+      <DataTable
+        rows={rows}
+        loading={treatments.loading}
+        error={treatments.error}
+        columns={columns}
+        id={(t) => t.id}
+        name={(t) => t.name}
+        noun={['treatment', 'treatments']}
+        empty="No treatments here."
+        initialSort={{ key: 'category', dir: 'asc' }}
+        search="Search treatments"
+        filters={<><select aria-label="Group" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">All groups</option>{categories.map((x) => <option key={x}>{x}</option>)}</select><button className="btn primary" onClick={() => setEditing('new')}>+ Add treatment</button></>}
+        exportName="nimpat-spa-menu"
+        actions={(t) => <>
+          <button className="btn sm" onClick={() => setEditing(t)}>Edit</button>
+          <button className="btn sm" onClick={() => setPhotos({ owner: 'spa', id: t.id })}>Photo</button>
+          <button className="btn sm" onClick={() => void update(t, { isActive: !t.isActive }, t.isActive ? `${t.name} is hidden from customers` : `${t.name} is back on the menu`)}>{t.isActive ? 'Hide' : 'Show'}</button>
+        </>}
+        bulk={(_, list, clear) => <><button className="btn sm" onClick={() => void showAll(list, true, clear)}>Show</button><button className="btn sm" onClick={() => void showAll(list, false, clear)}>Hide</button></>}
+        onDelete={trash}
+      />
+      {photos && <PhotoManager {...photos} onClose={() => setPhotos(null)} onChanged={() => void treatments.reload()} />}
       {editing && (
         <TreatmentForm
           treatment={editing === 'new' ? undefined : editing}
-          categories={[...new Set((treatments.data ?? []).map((t) => t.category).filter(Boolean) as string[])]}
+          categories={categories}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); void treatments.reload(); }}
         />
@@ -186,9 +178,16 @@ function TreatmentForm({ treatment, categories, onClose, onSaved }: { treatment?
   );
 }
 
+const THERAPISTS: Column<Therapist>[] = [
+  { key: 'name', label: 'Therapist', title: true, value: (t) => t.displayName, cell: (t) => <><strong>{t.displayName}</strong>{t.bio && <div className="muted small">{t.bio}</div>}</> },
+  { key: 'treatments', label: 'Treatments offered', num: true, first: 'desc', value: (t) => t.treatments.length },
+  { key: 'status', label: 'Status', value: (t) => (t.isActive ? 'ACTIVE' : 'INACTIVE'), cell: (t) => <StatusPill status={t.isActive ? 'ACTIVE' : 'INACTIVE'} /> },
+];
+
 function Therapists({ therapists, treatments, onChanged }: { therapists: ReturnType<typeof useLoad<Therapist[]>>; treatments: Treatment[]; onChanged: () => void }) {
   const [editing, setEditing] = useState<Therapist | 'new' | null>(null);
   const { run } = useAction();
+  const trash = useTrash('therapist', async () => { await therapists.reload(); onChanged(); });
   const toggle = (t: Therapist) =>
     run(async () => {
       await patch(`/admin/spa/practitioners/${t.id}`, { isActive: !t.isActive });
@@ -197,32 +196,25 @@ function Therapists({ therapists, treatments, onChanged }: { therapists: ReturnT
 
   return (
     <>
-      <div className="toolbar">
-        <span style={{ flex: 1 }} />
-        <button className="btn primary" onClick={() => setEditing('new')}>+ Add therapist</button>
-      </div>
-      <Loading error={therapists.error} loading={therapists.loading && !therapists.data} />
-      {therapists.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Therapist</th><th className="num">Treatments offered</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {therapists.data.length === 0 && <tr><td colSpan={4} className="empty">No therapists yet.</td></tr>}
-              {therapists.data.map((t) => (
-                <tr key={t.id}>
-                  <td><strong>{t.displayName}</strong>{t.bio && <div className="muted small">{t.bio}</div>}</td>
-                  <td className="num">{t.treatments.length}</td>
-                  <td><StatusPill status={t.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
-                  <td><div className="row-actions">
-                    <button className="btn sm" onClick={() => setEditing(t)}>Edit</button>
-                    <button className={`btn sm ${t.isActive ? 'danger' : ''}`} onClick={() => void toggle(t)}>{t.isActive ? 'Switch off' : 'Switch on'}</button>
-                  </div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={therapists.data}
+        loading={therapists.loading}
+        error={therapists.error}
+        columns={THERAPISTS}
+        id={(t) => t.id}
+        name={(t) => t.displayName}
+        noun={['therapist', 'therapists']}
+        empty="No therapists yet."
+        initialSort={{ key: 'name', dir: 'asc' }}
+        search="Search therapists"
+        filters={<button className="btn primary" onClick={() => setEditing('new')}>+ Add therapist</button>}
+        exportName="nimpat-therapists"
+        actions={(t) => <>
+          <button className="btn sm" onClick={() => setEditing(t)}>Edit</button>
+          <button className="btn sm" onClick={() => void toggle(t)}>{t.isActive ? 'Switch off' : 'Switch on'}</button>
+        </>}
+        onDelete={trash}
+      />
       {editing && (
         <TherapistForm
           therapist={editing === 'new' ? undefined : editing}

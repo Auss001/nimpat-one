@@ -1,5 +1,12 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { formatNaira, parseNaira, toNairaInput } from '../money';
+
+// ---------------------------------------------------------------- dates
+
+/** "1 Jan 2027, 14:20" in Nigerian time. */
+export const when = (s: string) => new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' });
+/** "1 Jan 2027". */
+export const day = (s: string) => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' });
 
 // ---------------------------------------------------------------- data loading
 
@@ -8,15 +15,20 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    // An older, slower answer must not replace a newer one.
+    const mine = ++latest.current;
     setLoading(true);
     try {
-      setData(await loader());
+      const next = await loader();
+      if (mine !== latest.current) return;
+      setData(next);
       setError(null);
     } catch (e) {
-      setError((e as Error).message);
+      if (mine === latest.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (mine === latest.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
@@ -28,22 +40,27 @@ export function useLoad<T>(loader: () => Promise<T>, deps: unknown[] = []) {
 
 // ---------------------------------------------------------------- toasts
 
-const ToastCtx = createContext<(msg: string, kind?: 'ok' | 'error') => void>(() => {});
+export interface ToastAction { label: string; run: () => void }
+const ToastCtx = createContext<(msg: string, kind?: 'ok' | 'error', action?: ToastAction) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<{ id: number; msg: string; kind: string }[]>([]);
-  const push = useCallback((msg: string, kind: 'ok' | 'error' = 'ok') => {
+  const [items, setItems] = useState<{ id: number; msg: string; kind: string; action?: ToastAction }[]>([]);
+  const drop = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
+  const push = useCallback((msg: string, kind: 'ok' | 'error' = 'ok', action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setItems((xs) => [...xs, { id, msg, kind }]);
-    setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 3000);
-  }, []);
+    setItems((xs) => [...xs, { id, msg, kind, action }]);
+    setTimeout(() => drop(id), action ? 10_000 : kind === 'error' ? 7000 : 3000);
+  }, [drop]);
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div className="toasts" role="status" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={`toast ${t.kind === 'error' ? 'error' : ''}`}>{t.msg}</div>
+          <div key={t.id} className={`toast ${t.kind === 'error' ? 'error' : ''}`}>
+            <span>{t.msg}</span>
+            {t.action && <button onClick={() => { drop(t.id); t.action?.run(); }}>{t.action.label}</button>}
+          </div>
         ))}
       </div>
     </ToastCtx.Provider>
@@ -224,9 +241,9 @@ export function InlinePrice({ minor, onSave }: { minor: number | null; onSave: (
   const [saving, setSaving] = useState(false);
   if (!editing) {
     return (
-      <span className="price-cell" title="Click to change the price" onClick={() => { setText(toNairaInput(minor)); setEditing(true); }}>
+      <button type="button" className="price-cell" title="Click to change the price" onClick={() => { setText(toNairaInput(minor)); setEditing(true); }}>
         {minor === null ? <span className="muted">Not published</span> : formatNaira(minor)}
-      </span>
+      </button>
     );
   }
   const save = async () => {

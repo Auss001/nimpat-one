@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { get, patch, post, put } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
 import { Field, Loading, Modal, MoneyInput, PageHead, Pill, StatusPill, Tabs, useAction, useLoad } from '../components/ui';
 import { formatNaira } from '../money';
 
@@ -133,34 +134,30 @@ function PolicyForm({ policy, onClose, onSaved }: { policy: any; onClose: () => 
   );
 }
 
+const active: Column<any> = { key: 'status', label: 'Status', value: (a) => (a.isActive ? 'ACTIVE' : 'INACTIVE'), cell: (a) => <StatusPill status={a.isActive ? 'ACTIVE' : 'INACTIVE'} /> };
+const ACCOUNTS: Column<any>[] = [
+  { key: 'label', label: 'Label', title: true, value: (a) => a.label, cell: (a) => <strong>{a.label}</strong> },
+  { key: 'division', label: 'Department', value: (a) => a.division?.name ?? 'All departments' },
+  { key: 'bank', label: 'Bank', value: (a) => a.bankName },
+  { key: 'name', label: 'Account name', value: (a) => a.accountName },
+  { key: 'number', label: 'Number', sortable: false, value: (a) => a.accountNumber, cell: (a) => <span className="mono">{a.accountNumber}</span> },
+  active,
+];
+const LOCATIONS: Column<any>[] = [
+  { key: 'name', label: 'Location', title: true, value: (l) => l.name, cell: (l) => <><strong>{l.name}</strong><div className="muted small mono">{l.code}</div></> },
+  { key: 'division', label: 'Department', value: (l) => l.division.name },
+  { key: 'address', label: 'Address', value: (l) => `${l.addressLine}, ${l.city}, ${l.state}` },
+  { key: 'accepts', label: 'Accepts', sortable: false, value: (l) => [l.acceptsCash && 'Cash', l.acceptsBankTransfer && 'Transfer', l.acceptsCardTerminal && 'Card terminal'].filter(Boolean).join(', ') },
+  active,
+];
+
 function Accounts() {
   const accounts = useLoad(() => get<any[]>('/admin/payment-settings/bank-accounts'));
   const [editing, setEditing] = useState<any | 'new' | null>(null);
   return (
     <>
       <div className="toolbar"><span style={{ flex: 1 }} className="muted small">Customers see only the bank, account name and number of the account for their department, after choosing bank transfer.</span><button className="btn primary" onClick={() => setEditing('new')}>+ Add account</button></div>
-      <Loading error={accounts.error} loading={accounts.loading && !accounts.data} />
-      {accounts.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Label</th><th>Department</th><th>Bank</th><th>Account name</th><th>Number</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {accounts.data.length === 0 && <tr><td colSpan={7} className="empty">No bank accounts yet, so customers cannot pay by direct transfer.</td></tr>}
-              {accounts.data.map((a) => (
-                <tr key={a.id}>
-                  <td><strong>{a.label}</strong></td>
-                  <td className="small">{a.division?.name ?? 'All departments'}</td>
-                  <td>{a.bankName}</td>
-                  <td>{a.accountName}</td>
-                  <td className="mono">{a.accountNumber}</td>
-                  <td><StatusPill status={a.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
-                  <td><div className="row-actions"><button className="btn sm" onClick={() => setEditing(a)}>Edit</button></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable rows={accounts.data} loading={accounts.loading} error={accounts.error} columns={ACCOUNTS} id={(a) => a.id} name={(a) => a.label} noun={['account', 'accounts']} empty="No bank accounts yet, so customers cannot pay by direct transfer." initialSort={{ key: 'label', dir: 'asc' }} exportName="" select={false} hideExport actions={(a) => <button className="btn sm" onClick={() => setEditing(a)}>Edit</button>} />
       {editing && <AccountForm account={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void accounts.reload(); }} />}
     </>
   );
@@ -204,27 +201,7 @@ function Locations() {
   return (
     <>
       <div className="toolbar"><span style={{ flex: 1 }} /><button className="btn primary" onClick={() => setEditing('new')}>+ Add location</button></div>
-      <Loading error={locations.error} loading={locations.loading && !locations.data} />
-      {locations.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Location</th><th>Department</th><th>Address</th><th>Accepts</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {locations.data.length === 0 && <tr><td colSpan={6} className="empty">No locations yet, so customers cannot pay in person.</td></tr>}
-              {locations.data.map((l) => (
-                <tr key={l.id}>
-                  <td><strong>{l.name}</strong><div className="muted small mono">{l.code}</div></td>
-                  <td className="small">{l.division.name}</td>
-                  <td className="small">{l.addressLine}, {l.city}, {l.state}</td>
-                  <td>{l.acceptsCash && <Pill>Cash</Pill>} {l.acceptsBankTransfer && <Pill>Transfer</Pill>} {l.acceptsCardTerminal && <Pill>Terminal</Pill>}</td>
-                  <td><StatusPill status={l.isActive ? 'ACTIVE' : 'INACTIVE'} /></td>
-                  <td><div className="row-actions"><button className="btn sm" onClick={() => setEditing(l)}>Edit</button></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable rows={locations.data} loading={locations.loading} error={locations.error} columns={LOCATIONS} id={(l) => l.id} name={(l) => l.name} noun={['location', 'locations']} empty="No locations yet, so customers cannot pay in person." initialSort={{ key: 'name', dir: 'asc' }} exportName="" select={false} hideExport actions={(l) => <button className="btn sm" onClick={() => setEditing(l)}>Edit</button>} />
       {editing && <LocationForm location={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void locations.reload(); }} />}
     </>
   );

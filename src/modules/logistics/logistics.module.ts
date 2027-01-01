@@ -114,7 +114,7 @@ export class LogisticsService implements OnModuleInit, PayableHandler {
   }
 
   async mine(user: AuthUser, q: LogisticsQueryDto) {
-    const where: Prisma.LogisticsRequestWhereInput = { userId: user.id, status: q.status };
+    const where: Prisma.LogisticsRequestWhereInput = { userId: user.id, status: q.status, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.logisticsRequest.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { events: { orderBy: { createdAt: 'asc' } } } }),
       this.prisma.logisticsRequest.count({ where }),
@@ -135,7 +135,7 @@ export class LogisticsService implements OnModuleInit, PayableHandler {
   async adminList(user: AuthUser, q: LogisticsQueryDto) {
     const d = await this.divisions.byCode(DivisionCode.TRANSPORT_LOGISTICS);
     user.assertCan(P.logisticsManage, d.id);
-    const where = { status: q.status };
+    const where = { status: q.status, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.logisticsRequest.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { user: { select: { email: true, isGuest: true, contactEmail: true, contactPhone: true, phone: true } } } }),
       this.prisma.logisticsRequest.count({ where }),

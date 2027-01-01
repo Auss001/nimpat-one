@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { get, getAll, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
 import { Loading, PageHead, Pill, Tabs, useAction, useConfirm, useLoad } from '../components/ui';
 import { formatNaira } from '../money';
 
@@ -31,29 +32,24 @@ async function loadRows(type: RecordType): Promise<Row[]> {
 const TONE: Record<string, 'green' | 'amber' | 'red'> = { VERIFIED: 'green', AWAITING_CONFIRMATION: 'amber', DEV_SAMPLE: 'red' };
 const LABEL: Record<string, string> = { VERIFIED: 'Confirmed', AWAITING_CONFIRMATION: 'Awaiting confirmation', DEV_SAMPLE: 'Development sample' };
 
+const COLUMNS: Column<Row>[] = [
+  { key: 'name', label: 'Record', title: true, value: (r) => r.name, cell: (r) => <strong>{r.name}</strong> },
+  { key: 'detail', label: 'Details', value: (r) => r.detail, cell: (r) => <span className="small muted">{r.detail}</span> },
+  { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (r) => r.priceMinor, cell: (r) => formatNaira(r.priceMinor) },
+  { key: 'status', label: 'Status', value: (r) => LABEL[r.verification], cell: (r) => <Pill tone={TONE[r.verification]}>{LABEL[r.verification]}</Pill> },
+];
+
 export function DataCheckPage() {
   const [type, setType] = useState<RecordType>('PRODUCT');
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [q, setQ] = useState('');
   const audit = useLoad(() => get<any>('/admin/records/audit'));
   const rows = useLoad(() => loadRows(type), [type]);
   const { run, busy } = useAction();
   const { ask, dialog } = useConfirm();
 
-  const visible = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return (rows.data ?? []).filter((r) => !term || r.name.toLowerCase().includes(term));
-  }, [rows.data, q]);
-  const selectable = visible.filter((r) => r.verification !== 'DEV_SAMPLE');
-  const allOn = selectable.length > 0 && selectable.every((r) => selected.has(r.id));
-
-  const changeType = (t: RecordType) => { setType(t); setSelected(new Set()); };
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const apply = (verification: 'VERIFIED' | 'AWAITING_CONFIRMATION') =>
+  const apply = (ids: string[], verification: 'VERIFIED' | 'AWAITING_CONFIRMATION', clear: () => void) =>
     run(async () => {
-      const ids = [...selected];
       for (let i = 0; i < ids.length; i += 200) await post('/admin/records/verification', { type, ids: ids.slice(i, i + 200), verification });
-      setSelected(new Set());
+      clear();
       await Promise.all([rows.reload(), audit.reload()]);
     }, verification === 'VERIFIED' ? 'Records confirmed' : 'Confirmation removed');
 
@@ -85,42 +81,30 @@ export function DataCheckPage() {
       <div className="toolbar">
         <Tabs<RecordType>
           value={type}
-          onChange={changeType}
+          onChange={setType}
           options={(Object.keys(TAB_LABEL) as RecordType[]).map((t) => ({ value: t, label: `${TAB_LABEL[t]}${c ? ` (${c[COUNT_KEY[t]].AWAITING_CONFIRMATION})` : ''}` }))}
         />
       </div>
-      <div className="toolbar">
-        <input className="search" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-        <span style={{ flex: 1 }} className="muted small">{selected.size} selected</span>
-        <button className="btn" disabled={!selected.size || busy} onClick={() => void apply('AWAITING_CONFIRMATION')}>Remove confirmation</button>
-        <button className="btn primary" disabled={!selected.size || busy} onClick={() => ask(`Confirm ${selected.size} record(s)? Once they are active and in stock, customers can buy or book them at the prices shown.`, () => void apply('VERIFIED'), 'Confirm records')}>Confirm selected</button>
-      </div>
       {dialog}
-      <Loading error={rows.error} loading={rows.loading && !rows.data} />
-      {rows.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}><input type="checkbox" style={{ width: 'auto' }} aria-label="Select all" checked={allOn} onChange={() => setSelected(allOn ? new Set() : new Set(selectable.map((r) => r.id)))} /></th>
-                <th>Record</th><th>Details</th><th className="num">Price</th><th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.length === 0 && <tr><td colSpan={5} className="empty">Nothing here.</td></tr>}
-              {visible.map((r) => (
-                <tr key={r.id}>
-                  <td><input type="checkbox" style={{ width: 'auto' }} aria-label={`Select ${r.name}`} disabled={r.verification === 'DEV_SAMPLE'} checked={selected.has(r.id)} onChange={() => toggle(r.id)} /></td>
-                  <td><strong>{r.name}</strong></td>
-                  <td className="small muted">{r.detail}</td>
-                  <td className="num">{r.priceMinor != null ? formatNaira(r.priceMinor) : '—'}</td>
-                  <td><Pill tone={TONE[r.verification]}>{LABEL[r.verification]}</Pill></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        scope={type}
+        rows={rows.data}
+        loading={rows.loading}
+        error={rows.error}
+        columns={COLUMNS}
+        id={(r) => r.id}
+        name={(r) => r.name}
+        noun={['record', 'records']}
+        empty="Nothing here."
+        initialSort={{ key: 'status', dir: 'asc' }}
+        search="Search records"
+        exportName="nimpat-records"
+        pageSize={100}
+        bulk={(ids, _, clear) => <>
+          <button className="btn sm primary" disabled={busy} onClick={() => ask(`Confirm ${ids.length} record${ids.length === 1 ? '' : 's'}? Once they are active and in stock, customers can buy or book them at the prices shown.`, () => void apply(ids, 'VERIFIED', clear), 'Confirm records')}>Confirm</button>
+          <button className="btn sm" disabled={busy} onClick={() => void apply(ids, 'AWAITING_CONFIRMATION', clear)}>Remove confirmation</button>
+        </>}
+      />
     </>
   );
 }

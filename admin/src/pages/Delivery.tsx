@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { get, patch, post } from '../api';
-import { Field, Loading, Modal, MoneyInput, PageHead, StatusPill, useAction, useConfirm, useLoad } from '../components/ui';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
+import { Field, Modal, MoneyInput, PageHead, StatusPill, useAction, useConfirm, useLoad } from '../components/ui';
 import { formatNaira } from '../money';
 
 interface Zone {
@@ -20,11 +22,29 @@ interface Zone {
 
 const DIVISION = 'water-drinks-wines';
 
+const COLUMNS: Column<Zone>[] = [
+  { key: 'name', label: 'Zone', title: true, value: (z) => z.name, cell: (z) => <strong>{z.name}</strong> },
+  { key: 'areas', label: 'Areas', value: (z) => (z.cities.length ? z.cities.join(', ') : `All of ${z.state}`), cell: (z) => <span className="small">{z.cities.length ? z.cities.join(', ') : <span className="muted">All of {z.state}</span>}</span> },
+  { key: 'fee', label: 'Fee', num: true, money: true, first: 'desc', value: (z) => z.feeMinor, cell: (z) => formatNaira(z.feeMinor) },
+  { key: 'bulk', label: 'Larger orders', num: true, money: true, first: 'desc', value: (z) => z.bulkFeeMinor, cell: (z) => (z.bulkFeeMinor !== null && z.bulkFromQty ? <>{formatNaira(z.bulkFeeMinor)}<div className="muted small">from {z.bulkFromQty} items</div></> : '—') },
+  { key: 'free', label: 'Free above', num: true, money: true, value: (z) => z.freeAboveMinor, cell: (z) => formatNaira(z.freeAboveMinor) },
+  { key: 'time', label: 'Delivery time', num: true, value: (z) => z.estimatedHours, cell: (z) => (z.estimatedHours ? `${z.estimatedHours} h` : '—') },
+  { key: 'pod', label: 'Pay on delivery', value: (z) => (z.payOnDeliveryEnabled ? 'Allowed' : 'Off') },
+  { key: 'status', label: 'Status', value: (z) => (z.isActive ? 'ACTIVE' : 'INACTIVE'), cell: (z) => <><StatusPill status={z.isActive ? 'ACTIVE' : 'INACTIVE'} />{z.verification !== 'VERIFIED' && <div className="muted small">{z.verification === 'DEV_SAMPLE' ? 'sample, not charged' : 'unconfirmed, not charged'}</div>}</> },
+];
+
 export function DeliveryPage() {
   const zones = useLoad(() => get<Zone[]>(`/admin/delivery/zones?division=${DIVISION}`));
   const [editing, setEditing] = useState<Zone | 'new' | null>(null);
   const { run, busy } = useAction();
   const { ask, dialog } = useConfirm();
+  const trash = useTrash('zone', zones.reload);
+  const switchMany = (list: Zone[], isActive: boolean, clear: () => void) =>
+    run(async () => {
+      await Promise.all(list.map((z) => patch(`/admin/delivery/zones/${z.id}`, { isActive })));
+      clear();
+      await zones.reload();
+    }, isActive ? 'Switched on' : 'Switched off');
   // Every shop that delivers gets the same rings; a shop this person cannot manage is skipped.
   const rings = () =>
     ask(
@@ -45,33 +65,22 @@ export function DeliveryPage() {
         subtitle="Water, Drinks & Wines delivery areas. A zone that lists cities is used before a whole-state zone."
         actions={<><button className="btn" disabled={busy} onClick={rings}>Set Abuja delivery fees</button><button className="btn primary" onClick={() => setEditing('new')}>+ Add zone</button></>}
       />
-      <Loading error={zones.error} loading={zones.loading && !zones.data} />
-      {zones.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead>
-              <tr><th>Zone</th><th>State</th><th>Cities / areas</th><th className="num">Fee</th><th className="num">Larger orders</th><th className="num">Free above</th><th className="num">Delivery time</th><th>Pay on delivery</th><th>Status</th><th></th></tr>
-            </thead>
-            <tbody>
-              {zones.data.length === 0 && <tr><td colSpan={10} className="empty">No zones yet — customers cannot choose delivery.</td></tr>}
-              {zones.data.map((z) => (
-                <tr key={z.id}>
-                  <td><strong>{z.name}</strong></td>
-                  <td>{z.state}</td>
-                  <td className="small">{z.cities.length ? z.cities.join(', ') : <span className="muted">Whole state</span>}</td>
-                  <td className="num">{formatNaira(z.feeMinor)}</td>
-                  <td className="num">{z.bulkFeeMinor !== null && z.bulkFromQty ? <>{formatNaira(z.bulkFeeMinor)}<div className="muted small">from {z.bulkFromQty} items</div></> : '—'}</td>
-                  <td className="num">{z.freeAboveMinor !== null ? formatNaira(z.freeAboveMinor) : '—'}</td>
-                  <td className="num">{z.estimatedHours ? `${z.estimatedHours} h` : '—'}</td>
-                  <td className="small">{z.payOnDeliveryEnabled ? 'Allowed' : 'Off'}</td>
-                  <td><StatusPill status={z.isActive ? 'ACTIVE' : 'INACTIVE'} />{z.verification !== 'VERIFIED' && <div className="muted small">{z.verification === 'DEV_SAMPLE' ? 'sample, not charged' : 'unconfirmed, not charged'}</div>}</td>
-                  <td><div className="row-actions"><button className="btn sm" onClick={() => setEditing(z)}>Edit</button></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={zones.data}
+        loading={zones.loading}
+        error={zones.error}
+        columns={COLUMNS}
+        id={(z) => z.id}
+        name={(z) => z.name}
+        noun={['zone', 'zones']}
+        empty="No zones yet, so customers cannot choose delivery."
+        initialSort={{ key: 'name', dir: 'asc' }}
+        search="Search zone or area"
+        exportName="nimpat-delivery-fees"
+        actions={(z) => <button className="btn sm" onClick={() => setEditing(z)}>Edit</button>}
+        bulk={(_, list, clear) => <><button className="btn sm" onClick={() => void switchMany(list, true, clear)}>Switch on</button><button className="btn sm" onClick={() => void switchMany(list, false, clear)}>Switch off</button></>}
+        onDelete={trash}
+      />
       {dialog}
       {editing && <ZoneForm zone={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void zones.reload(); }} />}
     </>

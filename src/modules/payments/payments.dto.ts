@@ -82,6 +82,9 @@ export class RefundDto {
   @ApiProperty() @IsString() @Length(3, 300) reason: string;
 }
 
+/** Columns the payments list can be sorted by. */
+export const PAYMENT_SORTS = ['date', 'amount', 'status', 'method', 'customer'] as const;
+
 export class AdminPaymentQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: PaymentStatus }) @IsOptional() @IsEnum(PaymentStatus) status?: PaymentStatus;
   @ApiPropertyOptional({ enum: PaymentPurpose }) @IsOptional() @IsEnum(PaymentPurpose) purpose?: PaymentPurpose;
@@ -94,6 +97,9 @@ export class AdminPaymentQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Staff member who reported the collection' }) @IsOptional() @IsUUID() reportedById?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() from?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() to?: string;
+  @ApiPropertyOptional({ description: 'Reference, customer, order or booking number' }) @IsOptional() @IsString() @Length(1, 120) q?: string;
+  @ApiPropertyOptional({ enum: PAYMENT_SORTS }) @IsOptional() @IsIn(PAYMENT_SORTS) sort?: (typeof PAYMENT_SORTS)[number];
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] }) @IsOptional() @IsIn(['asc', 'desc']) dir?: 'asc' | 'desc';
 }
 
 export class FinanceQueryDto {

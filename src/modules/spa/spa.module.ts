@@ -201,7 +201,7 @@ export class SpaService implements OnModuleInit, PayableHandler {
   }
 
   async mine(user: AuthUser, q: AppointmentQueryDto) {
-    const where: Prisma.SpaAppointmentWhereInput = { userId: user.id, status: q.status };
+    const where: Prisma.SpaAppointmentWhereInput = { userId: user.id, status: q.status, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.spaAppointment.findMany({ where, orderBy: { startsAt: 'desc' }, ...pageArgs(q), include: { treatment: { select: { name: true } }, practitioner: { select: { displayName: true } } } }),
       this.prisma.spaAppointment.count({ where }),
@@ -235,13 +235,13 @@ export class SpaService implements OnModuleInit, PayableHandler {
   async adminAppointments(user: AuthUser, q: AppointmentQueryDto) {
     const d = await this.divisions.byCode(DivisionCode.SPA_WELLNESS);
     user.assertCan(P.bookingsRead, d.id);
-    const where: Prisma.SpaAppointmentWhereInput = { status: q.status };
+    const where: Prisma.SpaAppointmentWhereInput = { status: q.status, deletedAt: null };
     if (q.date) {
       const day = parseDateOnly(q.date);
       where.startsAt = { gte: addMinutes(day, -LAGOS_OFFSET_MIN), lt: addMinutes(day, 1440 - LAGOS_OFFSET_MIN) };
     }
     const [rows, total] = await this.prisma.$transaction([
-      this.prisma.spaAppointment.findMany({ where, orderBy: { startsAt: 'asc' }, ...pageArgs(q), include: { treatment: true, practitioner: true, user: { select: { email: true, isGuest: true, contactEmail: true, contactPhone: true, phone: true } } } }),
+      this.prisma.spaAppointment.findMany({ where, orderBy: { startsAt: 'desc' }, ...pageArgs(q), include: { treatment: true, practitioner: true, user: { select: { email: true, isGuest: true, contactEmail: true, contactPhone: true, phone: true } } } }),
       this.prisma.spaAppointment.count({ where }),
     ]);
     return paginate(rows, total, q);
@@ -287,6 +287,7 @@ export class SpaService implements OnModuleInit, PayableHandler {
     const d = await this.divisions.byCode(DivisionCode.SPA_WELLNESS);
     user.assertCan(P.listingsManage, d.id);
     const rows = await this.prisma.spaTreatment.findMany({
+      where: { deletedAt: null },
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
       include: { _count: { select: { practitioners: true } } },
     });
@@ -305,6 +306,7 @@ export class SpaService implements OnModuleInit, PayableHandler {
     const d = await this.divisions.byCode(DivisionCode.SPA_WELLNESS);
     user.assertCan(P.listingsManage, d.id);
     return this.prisma.spaPractitioner.findMany({
+      where: { deletedAt: null },
       orderBy: { displayName: 'asc' },
       include: { treatments: { select: { treatmentId: true } } },
     });

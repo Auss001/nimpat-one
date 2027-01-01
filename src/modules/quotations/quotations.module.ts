@@ -97,7 +97,7 @@ export class QuotationsService implements OnModuleInit, PayableHandler {
 
   async mine(user: AuthUser, q: QuotationQueryDto) {
     await this.expireOverdue();
-    const where: Prisma.QuotationWhereInput = { userId: user.id, status: q.status };
+    const where: Prisma.QuotationWhereInput = { userId: user.id, status: q.status, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.quotation.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { items: { orderBy: { sortOrder: 'asc' } }, division: { select: { name: true, code: true } } } }),
       this.prisma.quotation.count({ where }),
@@ -108,7 +108,7 @@ export class QuotationsService implements OnModuleInit, PayableHandler {
   async respond(user: AuthUser, id: string, accept: boolean) {
     await this.expireOverdue();
     const res = await this.prisma.quotation.updateMany({
-      where: { id, userId: user.id, status: QuotationStatus.SENT },
+      where: { id, userId: user.id, status: QuotationStatus.SENT, deletedAt: null },
       data: { status: accept ? QuotationStatus.ACCEPTED : QuotationStatus.REJECTED, respondedAt: new Date() },
     });
     if (res.count !== 1) throw new BadRequestException('Only a sent, unexpired quotation can be accepted or rejected');
@@ -117,7 +117,7 @@ export class QuotationsService implements OnModuleInit, PayableHandler {
   }
 
   async adminList(user: AuthUser, q: QuotationQueryDto) {
-    const where: Prisma.QuotationWhereInput = { status: q.status };
+    const where: Prisma.QuotationWhereInput = { status: q.status, deletedAt: null };
     if (q.division) {
       const d = await this.divisions.resolve(q.division);
       user.assertCan(P.quotationsManage, d.id);

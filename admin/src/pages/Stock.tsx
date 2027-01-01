@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { get, getAll, patch, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
 import { Field, Loading, Modal, PageHead, Pill, Tabs, useAction, useLoad } from '../components/ui';
 
 interface Level {
@@ -20,19 +21,25 @@ type Mode = 'receive' | 'count' | 'reorder';
 
 export function StockPage() {
   const [division, setDivision] = useState<Division>('water-drinks-wines');
-  const [q, setQ] = useState('');
   const [filter, setFilter] = useState<'all' | 'low' | 'out' | 'uncounted'>('all');
   const [action, setAction] = useState<{ level: Level; mode: Mode } | null>(null);
   const [history, setHistory] = useState<Level | null>(null);
   const levels = useLoad(() => getAll<Level>(`/admin/inventory?division=${division}`), [division]);
 
-  const rows = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return (levels.data ?? [])
-      .filter((l) => !term || l.variant.product.name.toLowerCase().includes(term) || l.variant.sku.toLowerCase().includes(term))
-      .filter((l) => (filter === 'low' ? l.lowStock : filter === 'out' ? l.available <= 0 && !uncounted(l) : filter === 'uncounted' ? uncounted(l) : true))
-      .sort((a, b) => a.variant.product.name.localeCompare(b.variant.product.name));
-  }, [levels.data, q, filter]);
+  const [alerting, setAlerting] = useState<{ ids: string[]; clear: () => void } | null>(null);
+  const rows = useMemo(
+    () => levels.data?.filter((l) => (filter === 'low' ? l.lowStock : filter === 'out' ? l.available <= 0 && !uncounted(l) : filter === 'uncounted' ? uncounted(l) : true)),
+    [levels.data, filter],
+  );
+  const columns: Column<Level>[] = [
+    { key: 'name', label: 'Product', title: true, value: (l) => l.variant.product.name, cell: (l) => <><strong>{l.variant.product.name}</strong>{uncounted(l) && <div className="muted small">Not counted yet{l.variant.recordedStockQty !== null ? `, list said ${l.variant.recordedStockQty}` : ''}</div>}</> },
+    { key: 'size', label: 'Size / pack', value: (l) => `${l.variant.name} ${l.variant.sku}`, cell: (l) => <>{l.variant.name}<div className="muted small mono">{l.variant.sku}</div></> },
+    { key: 'location', label: 'Location', value: (l) => l.location.name, cell: (l) => <span className="small">{l.location.name}</span> },
+    { key: 'hand', label: 'On hand', num: true, first: 'desc', value: (l) => l.quantityOnHand },
+    { key: 'reserved', label: 'Reserved', num: true, first: 'desc', value: (l) => l.quantityReserved },
+    { key: 'available', label: 'Available', num: true, value: (l) => l.available, cell: (l) => (l.available <= 0 ? <Pill tone="red">0</Pill> : l.lowStock ? <Pill tone="amber">{l.available}</Pill> : l.available) },
+    { key: 'alert', label: 'Alert at', num: true, first: 'desc', value: (l) => l.reorderLevel, cell: (l) => <button className="btn link" onClick={() => setAction({ level: l, mode: 'reorder' })}>{l.reorderLevel}</button> },
+  ];
 
   const outCount = (levels.data ?? []).filter((l) => l.available <= 0 && !uncounted(l)).length;
   const uncountedCount = (levels.data ?? []).filter(uncounted).length;
@@ -64,55 +71,42 @@ export function StockPage() {
           onChange={setFilter}
           options={[{ value: 'all', label: 'All' }, { value: 'low', label: 'Low stock' }, { value: 'out', label: 'Out of stock' }, { value: 'uncounted', label: 'Not counted' }]}
         />
-        <input className="search" placeholder="Search product or SKU" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-      <Loading error={levels.error} loading={levels.loading && !levels.data} />
-      {levels.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Size / pack</th>
-                <th>Location</th>
-                <th className="num">On hand</th>
-                <th className="num">Reserved</th>
-                <th className="num">Available</th>
-                <th className="num">Alert at</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={8} className="empty">Nothing matches.</td></tr>}
-              {rows.map((l) => (
-                <tr key={l.id}>
-                  <td><strong>{l.variant.product.name}</strong>{l.variant.recordedStockQty !== null && <div className="muted small">{l.variant.recordedStockQty} on {l.variant.recordedStockAt ? new Date(l.variant.recordedStockAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'record'}, not live</div>}{l.variant.product.listedAvailability === 'IN_STOCK' && <div className="muted small">In stock from list, not counted</div>}</td>
-                  <td>{l.variant.name}<div className="muted small mono">{l.variant.sku}</div></td>
-                  <td className="small">{l.location.name}</td>
-                  <td className="num">{l.quantityOnHand}</td>
-                  <td className="num muted" title="Held for unpaid orders">{l.quantityReserved}</td>
-                  <td className="num">
-                    {l.available <= 0 ? <Pill tone="red">0</Pill> : l.lowStock ? <Pill tone="amber">{l.available}</Pill> : l.available}
-                  </td>
-                  <td className="num">
-                    <button className="btn link" onClick={() => setAction({ level: l, mode: 'reorder' })}>{l.reorderLevel}</button>
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="btn sm primary" onClick={() => setAction({ level: l, mode: 'receive' })}>Receive</button>
-                      <button className="btn sm" onClick={() => setAction({ level: l, mode: 'count' })}>Set count</button>
-                      <button className="btn sm" onClick={() => setHistory(l)}>History</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        scope={division + filter}
+        rows={rows}
+        loading={levels.loading}
+        error={levels.error}
+        columns={columns}
+        id={(l) => l.id}
+        name={(l) => l.variant.product.name}
+        noun={['item', 'items']}
+        empty="Nothing here."
+        initialSort={{ key: 'name', dir: 'asc' }}
+        search="Search product or SKU"
+        exportName="nimpat-stock"
+        pageSize={100}
+        actions={(l) => <>
+          <button className="btn sm primary" onClick={() => setAction({ level: l, mode: 'receive' })}>Receive</button>
+          <button className="btn sm" onClick={() => setAction({ level: l, mode: 'count' })}>Set count</button>
+          <button className="btn sm" onClick={() => setHistory(l)}>History</button>
+        </>}
+        bulk={(ids, _, clear) => <button className="btn sm" onClick={() => setAlerting({ ids, clear })}>Set low-stock alert</button>}
+      />
+      {alerting && <AlertDialog count={alerting.ids.length} onClose={() => setAlerting(null)} onSave={async (n) => { for (let i = 0; i < alerting.ids.length; i += 8) await Promise.all(alerting.ids.slice(i, i + 8).map((id) => patch(`/admin/inventory/levels/${id}`, { reorderLevel: n }))); alerting.clear(); setAlerting(null); await levels.reload(); }} />}
       {action && <StockDialog {...action} onClose={() => setAction(null)} onDone={() => { setAction(null); void levels.reload(); }} />}
       {history && <StockHistory level={history} onClose={() => setHistory(null)} />}
     </>
+  );
+}
+
+function AlertDialog({ count, onClose, onSave }: { count: number; onClose: () => void; onSave: (n: number) => Promise<void> }) {
+  const { run, busy } = useAction();
+  const [qty, setQty] = useState('');
+  return (
+    <Modal title={`Low-stock alert for ${count} item${count === 1 ? '' : 's'}`} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !/^\d+$/.test(qty)} onClick={() => void run(() => onSave(Number(qty)), 'Alert level saved')}>Save</button></>}>
+      <Field label="Warn me when available stock falls to"><input autoFocus inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} /></Field>
+    </Modal>
   );
 }
 

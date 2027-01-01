@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAccess } from '../access';
-import { contactEmail, contactPhone, get, patch } from '../api';
-import { Field, Loading, Modal, MoneyInput, PageHead, StatusPill, Tabs, useAction, useLoad } from '../components/ui';
+import { contactEmail, contactPhone, getAll, patch } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
+import { Field, Modal, MoneyInput, PageHead, StatusPill, Tabs, useAction, useLoad, when as at } from '../components/ui';
 import { formatNaira } from '../money';
 
 type Tab = 'pharmacy' | 'spa' | 'other';
@@ -13,6 +15,8 @@ interface Booking {
   bookingNumber: string;
   status: string;
   scheduledStart: string | null;
+  paymentStatus: string;
+  createdAt: string;
   scheduledEnd?: string | null;
   priceMinor: number | null;
   customerNote: string | null;
@@ -25,6 +29,10 @@ interface Booking {
 }
 interface Appointment {
   id: string;
+  appointmentNumber: string;
+  priceMinor: number;
+  paymentStatus: string;
+  createdAt: string;
   status: string;
   startsAt: string;
   customerNote: string | null;
@@ -43,7 +51,13 @@ function HomeVisit({ address }: { address?: HomeAddress | null }) {
   return <div className="small"><strong>At home:</strong> {where}{address.recipientName ? ` · ${address.recipientName}` : ''}{address.phone ? ` ${address.phone}` : ''}</div>;
 }
 
-const when = (s: string | null) => (s ? new Date(s).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : 'No time chosen');
+const when = (s: string | null) => (s ? at(s) : 'No time chosen');
+type State = 'open' | 'done' | 'all';
+const OPEN = ['REQUESTED', 'PENDING', 'CONFIRMED', 'IN_PROGRESS'];
+const inState = (s: State) => (b: { status: string }) => s === 'all' || OPEN.includes(b.status) === (s === 'open');
+function StateTabs({ value, onChange }: { value: State; onChange: (s: State) => void }) {
+  return <Tabs<State> value={value} onChange={onChange} options={[{ value: 'open', label: 'To do' }, { value: 'done', label: 'Finished' }, { value: 'all', label: 'All' }]} />;
+}
 const NEXT: Record<string, [string, string, boolean?][]> = {
   REQUESTED: [['CONFIRMED', 'Confirm'], ['CANCELLED', 'Cancel', true]],
   PENDING: [['CONFIRMED', 'Confirm'], ['CANCELLED', 'Cancel', true]],
@@ -62,58 +76,83 @@ export function BookingsPage() {
   const [tab, setTab] = useState<Tab>(tabs[0].value);
   return (
     <>
-      <PageHead title="Bookings" subtitle="Confirm, price and complete requests for the spa, pharmacy and laboratory, car hire, hire purchase, logistics and every other service, including home visits." />
+      <PageHead title="Bookings" subtitle="Confirm, price and complete what customers have booked. Payment shows whether the money has been received." />
       <div className="toolbar"><Tabs<Tab> value={tabs.some((t) => t.value === tab) ? tab : tabs[0].value} onChange={setTab} options={tabs} /></div>
       {tab === 'spa' ? <SpaBookings /> : <ServiceBookings key={tab} tab={tab} />}
     </>
   );
 }
 
+const SPA_COLUMNS: Column<Appointment>[] = [
+  { key: 'treatment', label: 'Treatment', title: true, value: (a) => `${a.treatment.name} ${a.appointmentNumber}`, cell: (a) => <><strong>{a.treatment.name}</strong><div className="muted small mono">{a.appointmentNumber}</div>{a.atHome && <HomeVisit address={a.homeAddress} />}{a.customerNote && <div className="muted small">{a.customerNote}</div>}</> },
+  { key: 'customer', label: 'Customer', value: (a) => contactEmail(a.user), cell: (a) => <>{contactEmail(a.user)}<div className="muted small">{contactPhone(a.user)}</div></> },
+  { key: 'when', label: 'When', first: 'desc', value: (a) => a.startsAt, cell: (a) => <span className="small">{when(a.startsAt)}</span> },
+  { key: 'booked', label: 'Booked on', first: 'desc', value: (a) => a.createdAt, cell: (a) => <span className="small">{when(a.createdAt)}</span> },
+  { key: 'therapist', label: 'Therapist', value: (a) => a.practitioner?.displayName, cell: (a) => <span className="small">{a.practitioner?.displayName ?? <span className="muted">Any</span>}</span> },
+  { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (a) => a.priceMinor, cell: (a) => formatNaira(a.priceMinor) },
+  { key: 'payment', label: 'Payment', value: (a) => a.paymentStatus, cell: (a) => <StatusPill status={a.paymentStatus} /> },
+  { key: 'status', label: 'Status', value: (a) => a.status, cell: (a) => <StatusPill status={a.status} /> },
+];
+
 function SpaBookings() {
-  const list = useLoad(() => get<{ data: Appointment[] }>('/admin/spa/appointments?pageSize=100').then((r) => r.data));
+  const { can } = useAccess();
+  const list = useLoad(() => getAll<Appointment>('/admin/spa/appointments'));
+  const [state, setState] = useState<State>('open');
   const { run } = useAction();
+  const trash = useTrash('appointment', list.reload);
+  const rows = useMemo(() => list.data?.filter(inState(state)), [list.data, state]);
   const move = (a: Appointment, status: string, label: string) =>
     run(async () => {
       await patch(`/admin/spa/appointments/${a.id}`, { status });
       await list.reload();
     }, `Appointment: ${label.toLowerCase()}`);
   return (
-    <>
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Treatment</th><th>Customer</th><th>When</th><th>Therapist</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {list.data.length === 0 && <tr><td colSpan={6} className="empty">No spa appointments yet.</td></tr>}
-              {list.data.map((a) => (
-                <tr key={a.id}>
-                  <td><strong>{a.treatment.name}</strong>{a.atHome && <HomeVisit address={a.homeAddress} />}{a.customerNote && <div className="muted small">{a.customerNote}</div>}</td>
-                  <td>{contactEmail(a.user)}<div className="muted small">{contactPhone(a.user)}</div></td>
-                  <td className="small">{when(a.startsAt)}</td>
-                  <td className="small">{a.practitioner?.displayName ?? <span className="muted">Any</span>}</td>
-                  <td><StatusPill status={a.status} /></td>
-                  <td><div className="row-actions">{(NEXT[a.status] ?? []).map(([to, label, danger]) => <button key={to} className={`btn sm ${danger ? 'danger' : 'primary'}`} onClick={() => void move(a, to, label)}>{label}</button>)}</div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </>
+    <DataTable
+      rows={rows}
+      loading={list.loading}
+      error={list.error}
+      columns={SPA_COLUMNS}
+      id={(a) => a.id}
+      name={(a) => a.appointmentNumber}
+      noun={['booking', 'bookings']}
+      empty="No spa bookings here."
+      initialSort={{ key: 'booked', dir: 'desc' }}
+      search="Search customer or treatment"
+      filters={<StateTabs value={state} onChange={setState} />}
+      exportName="nimpat-spa-bookings"
+      actions={(a) => (NEXT[a.status] ?? []).map(([to, label, danger]) => <button key={to} className={`btn sm ${danger ? 'danger' : 'primary'}`} onClick={() => void move(a, to, label)}>{label}</button>)}
+      onDelete={can({ any: ['bookings:manage'], division: SPA }) ? trash : undefined}
+    />
   );
 }
 
+const SERVICE_COLUMNS: Column<Booking>[] = [
+  { key: 'service', label: 'Booking', title: true, value: (b) => `${b.offering.name} ${b.bookingNumber}`, cell: (b) => (
+    <>
+      <strong>{b.offering.name}</strong>
+      <div className="muted small mono">{b.bookingNumber}{b.offering.category ? ` · ${b.offering.category}` : ''}</div>
+      {b.atHome && <HomeVisit address={b.serviceAddress} />}
+      {b.customerNote && <div className="muted small">{b.customerNote}</div>}
+      {b.details && <div className="muted small">{Object.entries(b.details).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</div>}
+    </>
+  ) },
+  { key: 'customer', label: 'Customer', value: (b) => contactEmail(b.user), cell: (b) => <>{contactEmail(b.user)}<div className="muted small">{contactPhone(b.user)}</div></> },
+  { key: 'when', label: 'When', first: 'desc', value: (b) => b.scheduledStart, cell: (b) => <span className="small">{when(b.scheduledStart)}{b.scheduledStart && b.scheduledEnd && <div className="muted">until {when(b.scheduledEnd)}</div>}</span> },
+  { key: 'booked', label: 'Booked on', first: 'desc', value: (b) => b.createdAt, cell: (b) => <span className="small">{when(b.createdAt)}</span> },
+  { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (b) => b.priceMinor, cell: (b) => (b.priceMinor !== null ? formatNaira(b.priceMinor) : <span className="muted">To be quoted</span>) },
+  { key: 'payment', label: 'Payment', value: (b) => b.paymentStatus, cell: (b) => <StatusPill status={b.paymentStatus} /> },
+  { key: 'status', label: 'Status', value: (b) => b.status, cell: (b) => <StatusPill status={b.status} /> },
+];
+
 function ServiceBookings({ tab }: { tab: Tab }) {
-  const { divisions } = useAccess();
+  const { divisions, can } = useAccess();
   const pharmacyId = divisions.find((d) => d.slug === PHARMACY)?.id;
-  const list = useLoad(
-    () => get<{ data: Booking[] }>(`/admin/services/bookings?pageSize=100${tab === 'pharmacy' ? `&division=${PHARMACY}` : ''}`).then((r) => r.data),
-    [tab],
-  );
+  const list = useLoad(() => getAll<Booking>(`/admin/services/bookings${tab === 'pharmacy' ? `?division=${PHARMACY}` : ''}`), [tab]);
+  const [state, setState] = useState<State>('open');
   const [pricing, setPricing] = useState<Booking | null>(null);
   const { run } = useAction();
-  const rows = (list.data ?? []).filter((b) => tab === 'pharmacy' || b.divisionId !== pharmacyId);
+  const trash = useTrash('booking', list.reload);
+  const rows = useMemo(() => list.data?.filter((b) => tab === 'pharmacy' || b.divisionId !== pharmacyId).filter(inState(state)), [list.data, tab, pharmacyId, state]);
   const move = (b: Booking, status: string, label: string) =>
     run(async () => {
       await patch(`/admin/services/bookings/${b.id}`, { status });
@@ -121,38 +160,25 @@ function ServiceBookings({ tab }: { tab: Tab }) {
     }, `${b.bookingNumber}: ${label.toLowerCase()}`);
   return (
     <>
-      <Loading error={list.error} loading={list.loading && !list.data} />
-      {list.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Booking</th><th>Customer</th><th>When</th><th className="num">Price</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="empty">No bookings yet.</td></tr>}
-              {rows.map((b) => (
-                <tr key={b.id}>
-                  <td>
-                    <strong>{b.offering.name}</strong>
-                    <div className="muted small mono">{b.bookingNumber}{b.offering.category ? ` · ${b.offering.category}` : ''}</div>
-                    {b.atHome && <HomeVisit address={b.serviceAddress} />}
-                    {b.customerNote && <div className="muted small">{b.customerNote}</div>}
-                    {b.details && <div className="muted small">{Object.entries(b.details).map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</div>}
-                  </td>
-                  <td>{contactEmail(b.user)}<div className="muted small">{contactPhone(b.user)}</div></td>
-                  <td className="small">{when(b.scheduledStart)}{b.scheduledStart && b.scheduledEnd && <div className="muted">until {when(b.scheduledEnd)}</div>}</td>
-                  <td className="num">{b.priceMinor !== null ? formatNaira(b.priceMinor) : <span className="muted">To be quoted</span>}</td>
-                  <td><StatusPill status={b.status} /></td>
-                  <td>
-                    <div className="row-actions">
-                      {b.status === 'REQUESTED' && <button className="btn sm" onClick={() => setPricing(b)}>Price and request payment</button>}
-                      {(NEXT[b.status] ?? []).map(([to, label, danger]) => <button key={to} className={`btn sm ${danger ? 'danger' : 'primary'}`} onClick={() => void move(b, to, label)}>{label}</button>)}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={rows}
+        loading={list.loading}
+        error={list.error}
+        columns={SERVICE_COLUMNS}
+        id={(b) => b.id}
+        name={(b) => b.bookingNumber}
+        noun={['booking', 'bookings']}
+        empty="No bookings here."
+        initialSort={{ key: 'booked', dir: 'desc' }}
+        search="Search customer, service or number"
+        filters={<StateTabs value={state} onChange={setState} />}
+        exportName="nimpat-bookings"
+        actions={(b) => <>
+          {b.status === 'REQUESTED' && <button className="btn sm" onClick={() => setPricing(b)}>Price and request payment</button>}
+          {(NEXT[b.status] ?? []).map(([to, label, danger]) => <button key={to} className={`btn sm ${danger ? 'danger' : 'primary'}`} onClick={() => void move(b, to, label)}>{label}</button>)}
+        </>}
+        onDelete={can({ any: ['bookings:manage'] }) ? trash : undefined}
+      />
       {pricing && <PriceForm booking={pricing} onClose={() => setPricing(null)} onSaved={() => { setPricing(null); void list.reload(); }} />}
     </>
   );

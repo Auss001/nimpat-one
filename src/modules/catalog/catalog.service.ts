@@ -422,7 +422,7 @@ export class CatalogService {
   // ---------------------------------------------------------------------------
 
   private async productWhere(q: ProductQueryDto, status?: ProductStatus): Promise<Prisma.ProductWhereInput> {
-    const where: Prisma.ProductWhereInput = { status };
+    const where: Prisma.ProductWhereInput = { status, deletedAt: null };
     if (q.division) where.divisionId = (await this.divisions.resolve(q.division)).id;
     if (q.category) where.category = { slug: q.category };
     if (q.q) {

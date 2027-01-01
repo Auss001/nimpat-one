@@ -116,7 +116,7 @@ export class ServicesService implements OnModuleInit, PayableHandler {
 
   /** Every offering (active or not) in divisions the user manages. */
   async adminListOfferings(user: AuthUser, division?: string) {
-    const where: Prisma.ServiceOfferingWhereInput = {};
+    const where: Prisma.ServiceOfferingWhereInput = { deletedAt: null };
     if (division) {
       const d = await this.divisions.resolve(division);
       user.assertCan(P.listingsManage, d.id);
@@ -195,7 +195,7 @@ export class ServicesService implements OnModuleInit, PayableHandler {
   }
 
   async mine(user: AuthUser, q: BookingQueryDto) {
-    const where: Prisma.ServiceBookingWhereInput = { userId: user.id, status: q.status };
+    const where: Prisma.ServiceBookingWhereInput = { userId: user.id, status: q.status, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.serviceBooking.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { offering: { select: { name: true, code: true, category: true } } } }),
       this.prisma.serviceBooking.count({ where }),
@@ -213,7 +213,7 @@ export class ServicesService implements OnModuleInit, PayableHandler {
   }
 
   async adminList(user: AuthUser, q: BookingQueryDto) {
-    const where: Prisma.ServiceBookingWhereInput = { status: q.status };
+    const where: Prisma.ServiceBookingWhereInput = { status: q.status, deletedAt: null };
     if (q.division) {
       const d = await this.divisions.resolve(q.division);
       user.assertCan(P.bookingsRead, d.id);

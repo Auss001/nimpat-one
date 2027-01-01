@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import { Response } from 'express';
 import { ApiHeader, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { FulfilmentType, OrderStatus, PayableState, PaymentOption } from '@prisma/client';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Min, ValidateNested } from 'class-validator';
 import { Authenticated, CurrentUser, RequirePermissions } from '../../common/decorators/auth.decorators';
 import { IdempotencyKey } from '../../common/decorators/idempotency-key.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -38,7 +38,11 @@ class CheckoutOptionsQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() addressId?: string;
 }
 
+const ORDER_SORTS = ['placed', 'number', 'customer', 'items', 'fulfilment', 'total', 'status', 'payment'];
+
 class AdminOrderQueryDto extends OrderQueryDto {
+  @ApiPropertyOptional({ enum: ORDER_SORTS }) @IsOptional() @IsIn(ORDER_SORTS) sort?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] }) @IsOptional() @IsIn(['asc', 'desc']) dir?: 'asc' | 'desc';
   @ApiPropertyOptional({ enum: PayableState }) @IsOptional() @IsEnum(PayableState) paymentStatus?: PayableState;
   @ApiPropertyOptional({ enum: PaymentOption }) @IsOptional() @IsEnum(PaymentOption) paymentOption?: PaymentOption;
   @ApiPropertyOptional({ description: 'Order number or customer email' }) @IsOptional() @IsString() q?: string;
@@ -130,7 +134,7 @@ export class AdminOrdersController {
   @Post('bulk-delete')
   @HttpCode(200)
   @RequirePermissions(P.ordersManage)
-  @ApiOperation({ summary: 'Delete many unpaid orders. Paid or under-way orders are skipped and kept.' })
+  @ApiOperation({ summary: 'Delete many orders. They leave every list and can be restored from Recently deleted; payment records are kept.' })
   bulkDelete(@CurrentUser() user: AuthUser, @Body() dto: BulkOrdersDto) {
     return this.orders.adminBulkDelete(user, dto);
   }

@@ -361,18 +361,18 @@ enum NotificationStatus {
 // -----------------------------------------------------------------------------
 
 model Division {
-  id          String       @id @default(uuid()) @db.Uuid
-  code        DivisionCode @unique
-  name        String
-  slug        String       @unique
-  kind        DivisionKind @default(PRIMARY)
-  description String?
-  isActive    Boolean      @default(true) @map("is_active")
-  sortOrder   Int          @default(0) @map("sort_order")
+  id             String       @id @default(uuid()) @db.Uuid
+  code           DivisionCode @unique
+  name           String
+  slug           String       @unique
+  kind           DivisionKind @default(PRIMARY)
+  description    String?
+  isActive       Boolean      @default(true) @map("is_active")
+  sortOrder      Int          @default(0) @map("sort_order")
   /// When on, customers do not see this shop's out-of-stock items in lists or search.
-  hideOutOfStock Boolean   @default(false) @map("hide_out_of_stock")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  hideOutOfStock Boolean      @default(false) @map("hide_out_of_stock")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   departments       Department[]
   userRoles         UserRole[]
@@ -654,66 +654,67 @@ model ProductCategory {
 }
 
 model Product {
-  id              String             @id @default(uuid()) @db.Uuid
-  divisionId      String             @map("division_id") @db.Uuid
-  categoryId      String?            @map("category_id") @db.Uuid
-  name            String
-  slug            String             @unique
-  description     String?
-  brand           String?
-  status          ProductStatus      @default(DRAFT)
-  isDeliverable   Boolean            @default(true) @map("is_deliverable")
-  isAgeRestricted Boolean            @default(false) @map("is_age_restricted") // wines & spirits
-  verification    RecordVerification @default(AWAITING_CONFIRMATION)
-  verifiedAt      DateTime?          @map("verified_at") @db.Timestamptz(3)
-  verifiedById    String?            @map("verified_by_id") @db.Uuid
+  id                     String               @id @default(uuid()) @db.Uuid
+  divisionId             String               @map("division_id") @db.Uuid
+  categoryId             String?              @map("category_id") @db.Uuid
+  name                   String
+  slug                   String               @unique
+  description            String?
+  brand                  String?
+  status                 ProductStatus        @default(DRAFT)
+  isDeliverable          Boolean              @default(true) @map("is_deliverable")
+  isAgeRestricted        Boolean              @default(false) @map("is_age_restricted") // wines & spirits
+  verification           RecordVerification   @default(AWAITING_CONFIRMATION)
+  verifiedAt             DateTime?            @map("verified_at") @db.Timestamptz(3)
+  verifiedById           String?              @map("verified_by_id") @db.Uuid
   /// When set, this replaces the live count as the availability shown.
-  listedAvailability    ProductAvailability? @map("listed_availability")
+  listedAvailability     ProductAvailability? @map("listed_availability")
   /// Off until staff confirm the item can really be supplied.
-  purchaseEnabled       Boolean              @default(true) @map("purchase_enabled")
-  prescriptionStatus    PrescriptionStatus?  @map("prescription_status")
-  pharmacistApprovedAt  DateTime?            @map("pharmacist_approved_at") @db.Timestamptz(3)
-  pharmacistApprovedById String?             @map("pharmacist_approved_by_id") @db.Uuid
+  purchaseEnabled        Boolean              @default(true) @map("purchase_enabled")
+  prescriptionStatus     PrescriptionStatus?  @map("prescription_status")
+  pharmacistApprovedAt   DateTime?            @map("pharmacist_approved_at") @db.Timestamptz(3)
+  pharmacistApprovedById String?              @map("pharmacist_approved_by_id") @db.Uuid
   /// Staff-only note on what must be checked before publishing.
-  verificationNote      String?              @map("verification_note")
-  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  verificationNote       String?              @map("verification_note")
+  createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt              DateTime?            @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
-  division Division         @relation(fields: [divisionId], references: [id], onDelete: Restrict)
-  category ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  variants ProductVariant[]
-  images   ProductImage[]
+  division   Division         @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  category   ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants   ProductVariant[]
+  images     ProductImage[]
+  homeSlides HomeSlide[]
 
   @@index([divisionId, status])
   @@index([categoryId])
   @@map("products")
-  homeSlides HomeSlide[]
 }
 
 model ProductVariant {
-  id                  String   @id @default(uuid()) @db.Uuid
-  productId           String   @map("product_id") @db.Uuid
-  sku                 String   @unique
+  id                  String    @id @default(uuid()) @db.Uuid
+  productId           String    @map("product_id") @db.Uuid
+  sku                 String    @unique
   /// The store's own code for this item (barcode or stock code), set by price list uploads.
-  stockCode           String?  @map("stock_code")
+  stockCode           String?   @map("stock_code")
   name                String // e.g. "Pack of 12 x 75cl"
   /// Null means the price is not published. It is never zero for that.
-  unitPriceMinor      BigInt?  @map("unit_price_minor")
+  unitPriceMinor      BigInt?   @map("unit_price_minor")
   /// Historical closing stock from a supplied list. Not live stock.
-  recordedStockQty    Int?     @map("recorded_stock_qty")
+  recordedStockQty    Int?      @map("recorded_stock_qty")
   recordedStockAt     DateTime? @map("recorded_stock_at") @db.Date
-  compareAtPriceMinor BigInt?  @map("compare_at_price_minor")
-  currency            String   @default("NGN") @db.Char(3)
-  unitsPerPack        Int      @default(1) @map("units_per_pack")
-  weightGrams         Int?     @map("weight_grams")
-  minOrderQty         Int      @default(1) @map("min_order_qty")
-  maxOrderQty         Int?     @map("max_order_qty")
-  isActive            Boolean  @default(true) @map("is_active")
-  sortOrder           Int      @default(0) @map("sort_order")
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  compareAtPriceMinor BigInt?   @map("compare_at_price_minor")
+  currency            String    @default("NGN") @db.Char(3)
+  unitsPerPack        Int       @default(1) @map("units_per_pack")
+  weightGrams         Int?      @map("weight_grams")
+  minOrderQty         Int       @default(1) @map("min_order_qty")
+  maxOrderQty         Int?      @map("max_order_qty")
+  isActive            Boolean   @default(true) @map("is_active")
+  sortOrder           Int       @default(0) @map("sort_order")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  images ProductImage[]
+  images         ProductImage[]
   product        Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   stockLevels    StockLevel[]
   stockMovements StockMovement[]
@@ -863,6 +864,7 @@ model DeliveryZone {
   isActive             Boolean            @default(true) @map("is_active")
   createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?          @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division   Division   @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   deliveries Delivery[]
@@ -1017,6 +1019,7 @@ model Payment {
   lastCheckedAt         DateTime?            @map("last_checked_at") @db.Timestamptz(3)
   failureReason         String?              @map("failure_reason")
   metadata              Json?
+  isTest                Boolean              @default(false) @map("is_test") // Paystack test mode: no real money
   // ---- manual payments (bank transfer, cash, terminal) -------------------
   beneficiaryAccountId  String?              @map("beneficiary_account_id") @db.Uuid
   serviceLocationId     String?              @map("service_location_id") @db.Uuid
@@ -1233,6 +1236,7 @@ model Property {
   status       ListingStatus @default(DRAFT)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division Division        @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   units    ApartmentUnit[]
@@ -1266,6 +1270,7 @@ model ApartmentUnit {
   readinessNote       String?            @map("readiness_note")
   createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime?          @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   property     Property        @relation(fields: [propertyId], references: [id], onDelete: Restrict)
   images       PropertyImage[]
@@ -1294,6 +1299,7 @@ model ApartmentRoom {
   readinessNote       String?       @map("readiness_note")
   createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime?     @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   unit         ApartmentUnit @relation(fields: [unitId], references: [id], onDelete: Restrict)
   reservations Reservation[]
@@ -1371,13 +1377,14 @@ model Reservation {
   cancellationReason   String?           @map("cancellation_reason")
   createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
-  unit     ApartmentUnit  @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  room     ApartmentRoom? @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  user     User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  payments Payment[]
-  groupLead  Reservation?  @relation("ReservationGroup", fields: [groupLeadId], references: [id], onDelete: Restrict)
-  companions Reservation[] @relation("ReservationGroup")
+  unit       ApartmentUnit  @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  room       ApartmentRoom? @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  payments   Payment[]
+  groupLead  Reservation?   @relation("ReservationGroup", fields: [groupLeadId], references: [id], onDelete: Restrict)
+  companions Reservation[]  @relation("ReservationGroup")
 
   @@unique([userId, idempotencyKey])
   @@index([roomId])
@@ -1418,6 +1425,7 @@ model Vehicle {
   status         VehicleStatus      @default(DRAFT)
   createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime?          @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division  Division         @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   images    VehicleImage[]
@@ -1459,6 +1467,7 @@ model VehicleInquiry {
   assignedToId         String?       @map("assigned_to_id") @db.Uuid
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   vehicle    Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   user       User?     @relation("InquiryCustomer", fields: [userId], references: [id], onDelete: SetNull)
@@ -1498,6 +1507,7 @@ model ServiceOffering {
   isActive        Boolean            @default(true) @map("is_active")
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division Division         @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   bookings ServiceBooking[]
@@ -1527,6 +1537,7 @@ model ServiceBooking {
   customerNote         String?       @map("customer_note")
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   offering   ServiceOffering @relation(fields: [offeringId], references: [id], onDelete: Restrict)
   division   Division        @relation(fields: [divisionId], references: [id], onDelete: Restrict)
@@ -1563,6 +1574,7 @@ model SpaTreatment {
   isActive        Boolean            @default(true) @map("is_active")
   createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?          @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division      Division                   @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   practitioners SpaPractitionerTreatment[]
@@ -1573,14 +1585,15 @@ model SpaTreatment {
 }
 
 model SpaPractitioner {
-  id             String   @id @default(uuid()) @db.Uuid
-  divisionId     String   @map("division_id") @db.Uuid
-  staffProfileId String?  @unique @map("staff_profile_id") @db.Uuid
-  displayName    String   @map("display_name")
+  id             String    @id @default(uuid()) @db.Uuid
+  divisionId     String    @map("division_id") @db.Uuid
+  staffProfileId String?   @unique @map("staff_profile_id") @db.Uuid
+  displayName    String    @map("display_name")
   bio            String?
-  isActive       Boolean  @default(true) @map("is_active")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division     Division                   @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   staffProfile StaffProfile?              @relation(fields: [staffProfileId], references: [id], onDelete: SetNull)
@@ -1623,6 +1636,7 @@ model SpaAppointment {
   customerNote         String?       @map("customer_note")
   createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?     @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   treatment    SpaTreatment     @relation(fields: [treatmentId], references: [id], onDelete: Restrict)
   practitioner SpaPractitioner? @relation(fields: [practitionerId], references: [id], onDelete: SetNull)
@@ -1657,6 +1671,7 @@ model LogisticsRequest {
   pickupDate           DateTime?       @map("pickup_date") @db.Date
   createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?       @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division   Division        @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   user       User            @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -1710,6 +1725,7 @@ model Quotation {
   respondedAt          DateTime?       @map("responded_at") @db.Timestamptz(3)
   createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?       @map("deleted_at") @db.Timestamptz(3) // deleted in the dashboard; see DeletedItem
 
   division         Division          @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   user             User              @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -1905,4 +1921,21 @@ model Favorite {
   @@unique([userId, kind, itemSlug])
   @@index([userId, createdAt])
   @@map("favorites")
+}
+
+/// What staff deleted in the dashboard, so it can be put back. `previous` holds the state to restore.
+model DeletedItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  kind        String
+  recordId    String   @map("record_id") @db.Uuid
+  divisionId  String?  @map("division_id") @db.Uuid
+  label       String
+  detail      String?
+  previous    Json?
+  deletedById String?  @map("deleted_by_id") @db.Uuid
+  deletedAt   DateTime @default(now()) @map("deleted_at") @db.Timestamptz(3)
+
+  @@unique([kind, recordId])
+  @@index([deletedAt])
+  @@map("deleted_items")
 }

@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { get, patch, post } from '../api';
+import { getAll, patch, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
 import { BulkPhotoUpload, PhotoManager, type PhotoTarget } from '../components/PhotoManager';
-import { Field, InlinePrice, Loading, Modal, MoneyInput, PageHead, StatusPill, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
+import { Field, InlinePrice, Modal, MoneyInput, PageHead, StatusPill, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
 import { formatNaira, slugify } from '../money';
 
 type VStatus = 'DRAFT' | 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'ARCHIVED';
@@ -29,7 +31,7 @@ interface Vehicle {
 const CONDITION = { BRAND_NEW: 'Brand new', FOREIGN_USED: 'Foreign used', NIGERIAN_USED: 'Nigerian used' };
 
 export function VehiclesPage() {
-  const vehicles = useLoad(() => get<{ data: Vehicle[] }>('/admin/vehicles?pageSize=100').then((r) => r.data.filter((v) => v.make !== 'DevSample' && v.status !== 'ARCHIVED')));
+  const vehicles = useLoad(() => getAll<Vehicle>('/admin/vehicles').then((r) => r.filter((v) => v.make !== 'DevSample')));
   const [editing, setEditing] = useState<Vehicle | 'new' | null>(null);
   const [bulk, setBulk] = useState(false);
   const [photos, setPhotos] = useState<PhotoTarget | null>(null);
@@ -41,6 +43,24 @@ export function VehiclesPage() {
       await vehicles.reload();
     }, `${v.make} ${v.model}: ${formatNaira(kobo)}`);
 
+  const trash = useTrash('vehicle', vehicles.reload);
+  const setStatus = (list: Vehicle[], status: VStatus, clear: () => void) =>
+    run(async () => {
+      await Promise.all(list.map((v) => patch(`/admin/vehicles/${v.id}`, { status })));
+      clear();
+      await vehicles.reload();
+    }, 'Cars updated');
+  const columns: Column<Vehicle>[] = [
+    { key: 'name', label: 'Car', title: true, value: (v) => `${v.make} ${v.model} ${v.year}`, cell: (v) => <div className="with-thumb">{v.images[0] ? <img className="thumb car" src={v.images[0].url} alt="" /> : <div className="thumb car" title="No photo" />}<div><strong>{v.make} {v.model}</strong><div className="muted small">{[v.trim, v.colour, v.transmission?.toLowerCase(), v.fuelType?.toLowerCase(), v.customsCleared ? 'customs cleared' : null].filter(Boolean).join(' · ')}</div></div></div> },
+    { key: 'year', label: 'Year', num: true, first: 'desc', value: (v) => v.year },
+    { key: 'condition', label: 'Condition', value: (v) => (v.condition ? CONDITION[v.condition] : null), cell: (v) => (v.condition ? CONDITION[v.condition] : <span className="muted">Not stated</span>) },
+    { key: 'mileage', label: 'Mileage', num: true, value: (v) => v.mileageKm, cell: (v) => (v.mileageKm !== null ? `${v.mileageKm.toLocaleString()} km` : '—') },
+    { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (v) => v.priceMinor, cell: (v) => <InlinePrice minor={v.priceMinor} onSave={(k) => savePrice(v, k)} /> },
+    { key: 'deposit', label: 'Deposit', num: true, money: true, first: 'desc', value: (v) => v.depositMinor, cell: (v) => (v.depositMinor ? formatNaira(v.depositMinor) : <span className="muted">None</span>) },
+    { key: 'status', label: 'Status', value: (v) => v.status, cell: (v) => <StatusPill status={v.status} /> },
+    { key: 'app', label: 'In the app', value: (v) => (v.inApp?.live ? 'In the app' : `Hidden: ${v.inApp?.why ?? ''}`), cell: (v) => <InAppPill inApp={v.inApp} /> },
+  ];
+
   return (
     <>
       <PageHead
@@ -48,30 +68,23 @@ export function VehiclesPage() {
         subtitle="Showroom vehicles. Customers book inspections or test drives; set a deposit to allow an online deposit hold."
         actions={<><button className="btn" onClick={() => setBulk(true)}>Upload photos & details</button><button className="btn primary" onClick={() => setEditing('new')}>+ Add vehicle</button></>}
       />
-      <Loading error={vehicles.error} loading={vehicles.loading && !vehicles.data} />
       {bulk && <BulkPhotoUpload cars onClose={() => setBulk(false)} onChanged={() => void vehicles.reload()} />}
-      {vehicles.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th style={{ width: 70 }}></th><th>Vehicle</th><th>Condition</th><th className="num">Mileage</th><th className="num">Price</th><th className="num">Deposit</th><th>Status</th><th></th></tr></thead>
-            <tbody>
-              {vehicles.data.length === 0 && <tr><td colSpan={8} className="empty">No vehicles yet.</td></tr>}
-              {vehicles.data.map((v) => (
-                <tr key={v.id}>
-                  <td>{v.images[0] ? <img className="thumb" style={{ width: 60 }} src={v.images[0].url} alt="" /> : <div className="thumb" />}</td>
-                  <td><strong>{v.year} {v.make} {v.model}</strong><div className="muted small">{[v.colour, v.transmission?.toLowerCase(), v.fuelType?.toLowerCase(), v.customsCleared ? 'customs cleared' : null].filter(Boolean).join(' · ')}</div></td>
-                  <td>{v.condition ? CONDITION[v.condition] : <span className="muted">Not stated</span>}</td>
-                  <td className="num">{v.mileageKm !== null ? `${v.mileageKm.toLocaleString()} km` : '—'}</td>
-                  <td className="num"><InlinePrice minor={v.priceMinor} onSave={(k) => savePrice(v, k)} /></td>
-                  <td className="num">{v.depositMinor ? formatNaira(v.depositMinor) : <span className="muted">None</span>}</td>
-                  <td><InAppPill inApp={v.inApp} /><div style={{ marginTop: 4 }}><StatusPill status={v.status} /></div></td>
-                  <td><div className="row-actions"><button className="btn sm" onClick={() => setEditing(v)}>Edit</button><button className="btn sm" onClick={() => setPhotos({ owner: 'vehicle', id: v.id })}>Photos</button></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={vehicles.data}
+        loading={vehicles.loading}
+        error={vehicles.error}
+        columns={columns}
+        id={(v) => v.id}
+        name={(v) => `${v.year} ${v.make} ${v.model}`}
+        noun={['car', 'cars']}
+        empty="No cars yet."
+        initialSort={{ key: 'name', dir: 'asc' }}
+        search="Search make, model or colour"
+        exportName="nimpat-cars"
+        actions={(v) => <><button className="btn sm" onClick={() => setEditing(v)}>Edit</button><button className="btn sm" onClick={() => setPhotos({ owner: 'vehicle', id: v.id })}>Photos</button></>}
+        bulk={(_, list, clear) => <><button className="btn sm" onClick={() => void setStatus(list, 'AVAILABLE', clear)}>Mark available</button><button className="btn sm" onClick={() => void setStatus(list, 'SOLD', clear)}>Mark sold</button><button className="btn sm" onClick={() => void setStatus(list, 'DRAFT', clear)}>Hide</button></>}
+        onDelete={trash}
+      />
       {photos && <PhotoManager {...photos} onClose={() => setPhotos(null)} onChanged={() => void vehicles.reload()} />}
       {editing && <VehicleForm vehicle={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void vehicles.reload(); }} />}
     </>
@@ -133,7 +146,7 @@ function VehicleForm({ vehicle, onClose, onSaved }: { vehicle?: Vehicle; onClose
         <Field label="Status">
           <select value={f.status} onChange={set('status')}>
             <option value="AVAILABLE">Available</option><option value="RESERVED">Reserved</option><option value="SOLD">Sold</option>
-            <option value="DRAFT">Draft (hidden)</option><option value="ARCHIVED">Archived (removed)</option>
+            <option value="DRAFT">Hidden</option><option value="ARCHIVED">Archived</option>
           </select>
         </Field>
       </div>

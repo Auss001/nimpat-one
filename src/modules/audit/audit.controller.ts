@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { CurrentUser, RequirePermissions } from '../../common/decorators/auth.decorators';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { AuthUser } from '../access/auth-user';
@@ -12,6 +12,8 @@ class AuditQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Prefix match, e.g. "auth." or "product."' }) @IsOptional() @IsString() action?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() entityType?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() entityId?: string;
+  @ApiPropertyOptional({ enum: ['when', 'who', 'what'] }) @IsOptional() @IsIn(['when', 'who', 'what']) sort?: string;
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] }) @IsOptional() @IsIn(['asc', 'desc']) dir?: 'asc' | 'desc';
 }
 
 @ApiTags('Admin · Audit')

@@ -12,8 +12,7 @@ afterAll(() => h.stop());
 
 describe('stock history', () => {
   it('accepts a product size and page size together', async () => {
-    const products = await h.http.get(`${API}/admin/catalog/products`).query({ pageSize: 1 }).set(admin).expect(200);
-    const variantId = products.body.data[0].variants[0].id;
+    const variantId = (await h.prisma.productVariant.findFirstOrThrow()).id;
     await h.http.get(`${API}/admin/inventory/movements`).query({ variantId, pageSize: 100 }).set(admin).expect(200);
   });
 });

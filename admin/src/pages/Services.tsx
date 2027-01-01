@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { get, patch, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { useTrash } from '../components/trash';
 import { PhotoManager, type PhotoTarget } from '../components/PhotoManager';
-import { Field, InlinePrice, Loading, Modal, MoneyInput, PageHead, Tabs, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
+import { Field, InlinePrice, Modal, MoneyInput, PageHead, Tabs, useAction, useLoad, InAppPill, type InApp } from '../components/ui';
 import { formatNaira } from '../money';
 
 type Mode = 'AT_VENUE' | 'AT_HOME' | 'EITHER';
@@ -46,15 +48,8 @@ export function ServicesPage() {
   const [photos, setPhotos] = useState<PhotoTarget | null>(null);
   const { run } = useAction();
 
-  const groups = useMemo(() => {
-    const m = new Map<string, Offering[]>();
-    for (const o of offerings.data ?? []) {
-      if (division !== 'all' && o.division.slug !== division) continue;
-      const key = `${o.division.name}${o.category ? ` · ${o.category}` : ''}`;
-      m.set(key, [...(m.get(key) ?? []), o]);
-    }
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [offerings.data, division]);
+  const trash = useTrash('service', offerings.reload);
+  const rows = useMemo(() => offerings.data?.filter((o) => division === 'all' || o.division.slug === division), [offerings.data, division]);
 
   const update = (o: Offering, body: Record<string, unknown>, msg: string) =>
     run(async () => {
@@ -67,59 +62,56 @@ export function ServicesPage() {
       await offerings.reload();
     }, live ? `${o.name} is now in the app` : `${o.name} taken out of the app`);
 
+  const setMany = (list: Offering[], isActive: boolean, clear: () => void) =>
+    run(async () => {
+      await Promise.all(list.map((o) => patch(`/admin/services/${o.id}`, { isActive })));
+      clear();
+      await offerings.reload();
+    }, isActive ? 'Switched on' : 'Hidden from customers');
+
   const present = new Set((offerings.data ?? []).map((o) => o.division.slug));
+  const columns: Column<Offering>[] = [
+    { key: 'name', label: 'Service', title: true, value: (o) => o.name, cell: (o) => <div className="with-thumb">{o.imageUrl ? <img className="thumb" src={o.imageUrl} alt="" title="The photo customers see" /> : <div className="thumb" title="No photo" />}<div><strong>{o.name}</strong>{o.description && <div className="muted small clamp">{o.description}</div>}</div></div> },
+    { key: 'group', label: 'Department', value: (o) => `${o.division.name} ${o.category ?? ''}`, cell: (o) => <span className="small">{o.division.name.replace(/^Nimpat /, '')}{o.category && <div className="muted">{o.category}</div>}</span> },
+    { key: 'where', label: 'Where', value: (o) => MODE[o.serviceMode], cell: (o) => <span className="small">{MODE[o.serviceMode]}</span> },
+    { key: 'price', label: 'Price', num: true, money: true, first: 'desc', value: (o) => (o.pricingType === 'QUOTE_REQUIRED' ? null : o.basePriceMinor), cell: (o) => (o.pricingType === 'QUOTE_REQUIRED' ? <span className="muted">On quotation</span> : <>{o.pricingType === 'STARTING_FROM' && <span className="muted small">from </span>}<InlinePrice minor={o.basePriceMinor ?? 0} onSave={(k) => update(o, { basePriceMinor: k }, `${o.name}: ${formatNaira(k)}`)} /></>) },
+    { key: 'fee', label: 'Home visit fee', num: true, money: true, first: 'desc', value: (o) => (o.serviceMode === 'AT_VENUE' ? null : o.homeFeeMinor ?? 0), cell: (o) => (o.serviceMode === 'AT_VENUE' ? <span className="muted">—</span> : o.homeFeeMinor ? formatNaira(o.homeFeeMinor) : 'Free') },
+    { key: 'app', label: 'In the app', value: (o) => (o.inApp?.live ? 'In the app' : `Hidden: ${o.inApp?.why ?? ''}`), cell: (o) => <InAppPill inApp={o.inApp} /> },
+  ];
   return (
     <>
       <PageHead
-        title="Services & bookings"
-        subtitle="Lab tests, home visits, car hire, hire purchase, logistics, rentals and every other service customers can book. A new service shows in the app straight away; Hide takes it out."
+        title="Services"
+        subtitle="Lab tests, home visits, car hire, logistics, rentals and everything else customers can book. A new service shows in the app straight away."
         actions={<button className="btn primary" onClick={() => setEditing('new')}>+ Add service</button>}
       />
-      <Tabs value={division} onChange={setDivision} options={[{ value: 'all', label: 'All' }, ...DIVISIONS.filter((d) => present.has(d.slug)).map((d) => ({ value: d.slug, label: d.label }))]} />
-      <Loading error={offerings.error} loading={offerings.loading && !offerings.data} />
-      {offerings.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Service</th><th>Where</th><th>Pricing</th><th className="num">Price</th><th className="num">Home visit fee</th><th>In the app</th><th></th></tr></thead>
-            <tbody>
-              {groups.length === 0 && <tr><td colSpan={7} className="empty">Nothing yet. Use “Add service” to list the first one.</td></tr>}
-              {groups.map(([group, list]) => [
-                <tr className="group-row" key={`g-${group}`}><td colSpan={7}>{group} · {list.length}</td></tr>,
-                ...list.map((o) => {
-                  const live = !!o.inApp?.live;
-                  const confirmed = o.verification === 'VERIFIED';
-                  return (
-                    <tr key={o.id}>
-                      <td><div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>{o.imageUrl ? <img className="thumb" src={o.imageUrl} alt="" title="The photo customers see" /> : <div className="thumb" title="No photo" />}<div><strong>{o.name}</strong>{o.description && <div className="muted small" style={{ maxWidth: 480 }}>{o.description}</div>}</div></div></td>
-                      <td className="small">{MODE[o.serviceMode]}</td>
-                      <td className="small">{PRICING[o.pricingType]}</td>
-                      <td className="num">
-                        {o.pricingType === 'QUOTE_REQUIRED' ? <span className="muted">—</span> : (
-                          <InlinePrice minor={o.basePriceMinor ?? 0} onSave={(k) => update(o, { basePriceMinor: k }, `${o.name}: ${formatNaira(k)}`)} />
-                        )}
-                      </td>
-                      <td className="num">{o.serviceMode === 'AT_VENUE' ? <span className="muted">—</span> : o.homeFeeMinor ? formatNaira(o.homeFeeMinor) : 'Free'}</td>
-                      <td>
-                        <InAppPill inApp={o.inApp} />
-                      </td>
-                      <td><div className="row-actions">
-                        {o.isActive && !confirmed && <button className="btn sm primary" onClick={() => void publish(o, true)}>Confirm</button>}
-                        {live && confirmed && <button className="btn sm" onClick={() => void publish(o, false)}>Hide</button>}
-                        <button className="btn sm" onClick={() => setEditing(o)}>Edit</button>
-                        <button className="btn sm" onClick={() => setPhotos({ owner: 'service', id: o.id })}>Photo</button>
-                        <button className={`btn sm ${o.isActive ? 'danger' : ''}`} onClick={() => void update(o, { isActive: !o.isActive }, o.isActive ? `${o.name} removed` : `${o.name} restored`)}>
-                          {o.isActive ? 'Remove' : 'Restore'}
-                        </button>
-                      </div></td>
-                    </tr>
-                  );
-                }),
-              ])}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {photos && <PhotoManager {...photos} onClose={() => setPhotos(null)} />}
+      <div className="toolbar"><Tabs value={division} onChange={setDivision} options={[{ value: 'all', label: 'All' }, ...DIVISIONS.filter((d) => present.has(d.slug)).map((d) => ({ value: d.slug, label: d.label }))]} /></div>
+      <DataTable
+        rows={rows}
+        loading={offerings.loading}
+        error={offerings.error}
+        columns={columns}
+        id={(o) => o.id}
+        name={(o) => o.name}
+        noun={['service', 'services']}
+        empty="Nothing yet. Use “Add service” to list the first one."
+        initialSort={{ key: 'group', dir: 'asc' }}
+        search="Search services"
+        exportName="nimpat-services"
+        actions={(o) => {
+          const live = !!o.inApp?.live;
+          return <>
+            <button className="btn sm" onClick={() => setEditing(o)}>Edit</button>
+            <button className="btn sm" onClick={() => setPhotos({ owner: 'service', id: o.id })}>Photo</button>
+            {!o.isActive ? <button className="btn sm" onClick={() => void update(o, { isActive: true }, `${o.name} is switched on`)}>Show</button>
+              : o.verification !== 'VERIFIED' ? <button className="btn sm primary" onClick={() => void publish(o, true)}>Confirm</button>
+              : live ? <button className="btn sm" onClick={() => void update(o, { isActive: false }, `${o.name} is hidden from customers`)}>Hide</button> : null}
+          </>;
+        }}
+        bulk={(_, list, clear) => <><button className="btn sm" onClick={() => void setMany(list, true, clear)}>Show</button><button className="btn sm" onClick={() => void setMany(list, false, clear)}>Hide</button></>}
+        onDelete={trash}
+      />
+      {photos && <PhotoManager {...photos} onClose={() => setPhotos(null)} onChanged={() => void offerings.reload()} />}
       {editing && <OfferingForm offering={editing === 'new' ? undefined : editing} initialDivision={division !== 'all' ? division : undefined} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void offerings.reload(); }} />}
     </>
   );

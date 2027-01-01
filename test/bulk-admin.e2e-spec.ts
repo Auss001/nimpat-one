@@ -52,18 +52,41 @@ describe('orders', () => {
     expect(res.text).toContain(o.orderNumber);
   });
 
-  it('deletes unpaid orders, and keeps paid ones as financial records', async () => {
+  it('deletes any picked order at once, paid or not, and can put them back', async () => {
     const c = await h.customer();
     const unpaid = await unpaidOrder(c);
     const paid = await unpaidOrder(c);
     await h.prisma.order.update({ where: { id: paid.id }, data: { status: 'PROCESSING', amountPaidMinor: 100n } });
+    // A checkout that was started and left: this used to make the delete fail.
+    const division = await h.prisma.division.findUniqueOrThrow({ where: { slug: DRINKS } });
+    const pay = await h.prisma.payment.create({ data: { reference: `NP1-DEL-${unpaid.id.slice(0, 8)}`, purpose: 'ORDER', divisionId: division.id, userId: c.id, orderId: unpaid.id, amountMinor: 1000n, status: 'PENDING' } });
+    const item = await h.prisma.orderItem.findFirstOrThrow({ where: { orderId: unpaid.id } });
+    const held = async () => (await h.prisma.stockLevel.findFirstOrThrow({ where: { variantId: item.variantId } })).quantityReserved;
+    const before = await held();
+
     const res = await h.http.post(`${API}/admin/orders/bulk-delete`).set(admin).send({ ids: [unpaid.id, paid.id] }).expect(200);
-    expect(res.body.deleted).toBe(1);
-    expect(res.body.skipped).toEqual([expect.objectContaining({ orderNumber: paid.orderNumber })]);
-    const gone = await h.prisma.order.findUnique({ where: { id: unpaid.id } });
-    expect(gone === null || gone.archivedAt !== null).toBe(true);
-    const list = await h.http.get(`${API}/admin/orders`).query({ q: unpaid.orderNumber }).set(admin).expect(200);
-    expect(list.body.data).toHaveLength(0);
-    expect(await h.prisma.order.findUnique({ where: { id: paid.id } })).not.toBeNull();
+    expect(res.body).toMatchObject({ deleted: 2, skipped: [] });
+    expect(await held()).toBe(before - item.quantity);
+    for (const o of [unpaid, paid]) {
+      const list = await h.http.get(`${API}/admin/orders`).query({ q: o.orderNumber }).set(admin).expect(200);
+      expect(list.body.data).toHaveLength(0);
+    }
+    // The payment record itself is never erased.
+    expect((await h.prisma.payment.findUniqueOrThrow({ where: { id: pay.id } })).status).toBe('ABANDONED');
+
+    await h.http.post(`${API}/admin/trash/restore`).set(admin).send({ kind: 'order', ids: [unpaid.id, paid.id] }).expect(200);
+    const back = await h.http.get(`${API}/admin/orders`).query({ q: paid.orderNumber }).set(admin).expect(200);
+    expect(back.body.data[0].status).toBe('PROCESSING');
+    expect((await h.prisma.order.findUniqueOrThrow({ where: { id: unpaid.id } })).status).toBe('CANCELLED');
+    expect(await held()).toBe(before - item.quantity);
+  });
+
+  it('sorts the whole list by a column', async () => {
+    const totals = async (dir: string) => (await h.http.get(`${API}/admin/orders`).query({ sort: 'total', dir, pageSize: 100 }).set(admin).expect(200)).body.data.map((o: { totalMinor: number }) => o.totalMinor);
+    const up = await totals('asc');
+    expect(up).toEqual([...up].sort((a: number, b: number) => a - b));
+    const down = await totals('desc');
+    expect(down).toEqual([...down].sort((a: number, b: number) => b - a));
+    await h.http.get(`${API}/admin/orders`).query({ sort: 'secret' }).set(admin).expect(400);
   });
 });

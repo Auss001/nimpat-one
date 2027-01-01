@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAccess } from '../access';
-import { del, get, patch, post } from '../api';
-import { Field, Loading, Modal, PageHead, StatusPill, useAction, useConfirm, useLoad, useToast } from '../components/ui';
+import { del, get, getAll, patch, post } from '../api';
+import { DataTable, type Column } from '../components/DataTable';
+import { Field, Modal, PageHead, StatusPill, useAction, useConfirm, useLoad, useToast, when } from '../components/ui';
 
 interface Grant {
   id: string;
@@ -39,7 +40,7 @@ function useGrantable() {
 
 export function StaffPage() {
   const { me, can } = useAccess();
-  const staff = useLoad(() => get<{ data: StaffMember[] }>('/admin/users?type=STAFF&pageSize=100'));
+  const staff = useLoad(() => getAll<StaffMember>('/admin/users?type=STAFF'));
   const [adding, setAdding] = useState(false);
   const [granting, setGranting] = useState<StaffMember | null>(null);
   const [invite, setInvite] = useState<{ name: string; link: string | null } | null>(null);
@@ -69,6 +70,32 @@ export function StaffPage() {
       setInvite({ name: fullName(s), link: r.inviteLink });
     });
 
+  const suspendMany = (list: StaffMember[], clear: () => void) => {
+    const others = list.filter((s) => s.id !== me?.id && s.status === 'ACTIVE');
+    if (others.length) ask(`Suspend ${others.length === 1 ? fullName(others[0]) : `${others.length} people`}? They will be signed out straight away and cannot sign in.`, () =>
+      void run(async () => {
+        for (const s of others) await patch(`/admin/users/${s.id}/status`, { status: 'SUSPENDED' });
+        clear();
+        await staff.reload();
+      }, 'Accounts suspended'), 'Suspend');
+  };
+  const columns: Column<StaffMember>[] = [
+    { key: 'name', label: 'Name', title: true, value: (s) => `${fullName(s)} ${s.email}`, cell: (s) => <><strong>{fullName(s)}</strong><div className="muted small">{s.email}</div>{s.staffProfile && <div className="muted small">{[s.staffProfile.jobTitle, s.staffProfile.employeeNumber].filter(Boolean).join(' · ')}</div>}</> },
+    { key: 'access', label: 'Access', value: (s) => s.roles.map((g) => `${g.role.name}${g.division ? `: ${shortDivision(g.division.name)}` : ''}`).join(', '), cell: (s) => (
+      <div className="role-chips">
+        {s.roles.map((g) => (
+          <span className="role-chip" key={g.id}>
+            {g.role.name}{g.division ? `: ${shortDivision(g.division.name)}` : ''}
+            {s.id !== me?.id && <button aria-label={`Remove ${g.role.name}`} title="Remove this access" onClick={() => removeRole(s, g)}>×</button>}
+          </span>
+        ))}
+        {s.roles.length === 0 && <span className="muted small">No access</span>}
+      </div>
+    ) },
+    { key: 'status', label: 'Status', value: (s) => s.status, cell: (s) => <StatusPill status={s.status} /> },
+    { key: 'last', label: 'Last sign-in', first: 'desc', value: (s) => s.lastLoginAt, cell: (s) => <span className="small">{s.lastLoginAt ? when(s.lastLoginAt) : <span className="muted">Never, invitation pending</span>}</span> },
+  ];
+
   return (
     <>
       <PageHead
@@ -76,48 +103,27 @@ export function StaffPage() {
         subtitle="Give people access to the backend. A Department Manager can edit prices, products, stock and bookings in their own division only."
         actions={<button className="btn primary" onClick={() => setAdding(true)}>+ Add person</button>}
       />
-      <Loading error={staff.error} loading={staff.loading && !staff.data} />
-      {staff.data && (
-        <div className="card table-wrap">
-          <table>
-            <thead><tr><th>Name</th><th>Access</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
-            <tbody>
-              {staff.data.data.length === 0 && <tr><td colSpan={5} className="empty">No staff yet.</td></tr>}
-              {staff.data.data.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <strong>{fullName(s)}</strong>
-                    <div className="muted small">{s.email}</div>
-                    {s.staffProfile && <div className="muted small">{[s.staffProfile.jobTitle, s.staffProfile.employeeNumber].filter(Boolean).join(' · ')}</div>}
-                  </td>
-                  <td>
-                    <div className="role-chips">
-                      {s.roles.map((g) => (
-                        <span className="role-chip" key={g.id}>
-                          {g.role.name}{g.division ? `: ${shortDivision(g.division.name)}` : ''}
-                          {s.id !== me?.id && <button aria-label={`Remove ${g.role.name}`} title="Remove this access" onClick={() => removeRole(s, g)}>×</button>}
-                        </span>
-                      ))}
-                      {s.roles.length === 0 && <span className="muted small">No access</span>}
-                    </div>
-                  </td>
-                  <td><StatusPill status={s.status} /></td>
-                  <td className="small">{s.lastLoginAt ? new Date(s.lastLoginAt).toLocaleString() : <span className="muted">Never, invitation pending</span>}</td>
-                  <td>
-                    <div className="row-actions">
-                      <button className="btn sm" onClick={() => setGranting(s)}>+ Access</button>
-                      {!s.lastLoginAt && <button className="btn sm" onClick={() => newInvite(s)}>New invitation</button>}
-                      {canSuspend && s.id !== me?.id && (s.status === 'ACTIVE'
-                        ? <button className="btn sm danger" onClick={() => setStatus(s, 'SUSPENDED')}>Suspend</button>
-                        : <button className="btn sm" onClick={() => setStatus(s, 'ACTIVE')}>Reactivate</button>)}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        rows={staff.data}
+        loading={staff.loading}
+        error={staff.error}
+        columns={columns}
+        id={(s) => s.id}
+        name={fullName}
+        noun={['person', 'people']}
+        empty="No staff yet."
+        initialSort={{ key: 'name', dir: 'asc' }}
+        search="Search name, email or access"
+        exportName="nimpat-staff"
+        actions={(s) => <>
+          <button className="btn sm" onClick={() => setGranting(s)}>+ Access</button>
+          {!s.lastLoginAt && <button className="btn sm" onClick={() => newInvite(s)}>New invitation</button>}
+          {canSuspend && s.id !== me?.id && (s.status === 'ACTIVE'
+            ? <button className="btn sm danger" onClick={() => setStatus(s, 'SUSPENDED')}>Suspend</button>
+            : <button className="btn sm" onClick={() => setStatus(s, 'ACTIVE')}>Reactivate</button>)}
+        </>}
+        bulk={(_, list, clear) => canSuspend && <button className="btn sm danger" onClick={() => suspendMany(list, clear)}>Suspend</button>}
+      />
       {adding && (
         <AddForm
           onClose={() => setAdding(false)}

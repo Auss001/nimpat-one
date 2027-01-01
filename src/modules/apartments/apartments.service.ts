@@ -269,7 +269,7 @@ export class ApartmentsService implements OnModuleInit, PayableHandler {
 
   async listForCustomer(user: AuthUser, q: ReservationQueryDto) {
     // Rooms booked together show once, under the lead room.
-    const where: Prisma.ReservationWhereInput = { userId: user.id, status: q.status, groupLeadId: null };
+    const where: Prisma.ReservationWhereInput = { userId: user.id, status: q.status, groupLeadId: null, deletedAt: null };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.reservation.findMany({ where, orderBy: { checkIn: 'desc' }, ...pageArgs(q), include: reservationInclude }),
       this.prisma.reservation.count({ where }),
@@ -311,6 +311,7 @@ export class ApartmentsService implements OnModuleInit, PayableHandler {
     const division = await this.divisions.byCode(DivisionCode.LUXURY_APARTMENTS);
     user.assertCan(P.bookingsRead, division.id);
     const where: Prisma.ReservationWhereInput = {
+      deletedAt: null,
       status: q.status,
       unitId: q.unitId,
       unit: q.propertyId ? { propertyId: q.propertyId } : undefined,
@@ -363,7 +364,7 @@ export class ApartmentsService implements OnModuleInit, PayableHandler {
   async adminListProperties(user: AuthUser) {
     const division = await this.divisions.byCode(DivisionCode.LUXURY_APARTMENTS);
     user.assertCan(P.listingsManage, division.id);
-    const properties = await this.prisma.property.findMany({ orderBy: { name: 'asc' }, include: { units: { orderBy: { code: 'asc' }, include: { rooms: { orderBy: { slot: 'asc' } } } }, images: true } });
+    const properties = await this.prisma.property.findMany({ where: { deletedAt: null }, orderBy: { name: 'asc' }, include: { units: { where: { deletedAt: null }, orderBy: { code: 'asc' }, include: { rooms: { where: { deletedAt: null }, orderBy: { slot: 'asc' } } } }, images: true } });
     // "In the app": the same rules customers' lists use (SELLABLE_UNIT, SELLABLE_ROOM), shown beside each flat and room.
     const notReady = (r: UnitReadiness) => `Not ready (${r.toLowerCase().replace('_', ' ')})`;
     const off = (s: ListingStatus) => (s === ListingStatus.DRAFT ? 'Draft' : s === ListingStatus.ARCHIVED ? 'Archived' : 'Switched off');

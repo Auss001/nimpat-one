@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Trash2 } from 'lucide-react';
 import { useAccess } from '../access';
 import { get, getAll, patch, post } from '../api';
+import { Check, Pager, SelectionBar, type Sort, sortRows, SortTh } from '../components/DataTable';
+import { useTrash } from '../components/trash';
 import { BulkPhotoUpload, PhotoManager } from '../components/PhotoManager';
 import { PriceListUpload } from '../components/PriceListUpload';
 import { DetailsUpload } from '../components/DetailsUpload';
@@ -65,29 +67,31 @@ interface Category {
 
 type StatusTab = 'ACTIVE' | 'DRAFT' | 'ARCHIVED' | 'ALL';
 
-type SortKey = 'category' | 'name' | 'name-desc' | 'price' | 'price-desc' | 'newest' | 'stock';
-const SORTS: { value: SortKey; label: string }[] = [
-  { value: 'category', label: 'Sort: by category' },
-  { value: 'name', label: 'Sort: name A to Z' },
-  { value: 'name-desc', label: 'Sort: name Z to A' },
-  { value: 'price', label: 'Sort: price, lowest first' },
-  { value: 'price-desc', label: 'Sort: price, highest first' },
-  { value: 'stock', label: 'Sort: most in stock first' },
-  { value: 'newest', label: 'Sort: newest first' },
+const SORTS: { value: string; label: string }[] = [
+  { value: 'category:asc', label: 'By category' },
+  { value: 'name:asc', label: 'Name, A to Z' },
+  { value: 'name:desc', label: 'Name, Z to A' },
+  { value: 'price:asc', label: 'Price, lowest first' },
+  { value: 'price:desc', label: 'Price, highest first' },
+  { value: 'stock:desc', label: 'Most in stock first' },
+  { value: 'stock:asc', label: 'Least in stock first' },
+  { value: 'newest:desc', label: 'Newest first' },
+  { value: 'newest:asc', label: 'Oldest first' },
 ];
+const PAGE = 100;
 type ShowKey = 'all' | 'ready' | 'live' | 'hidden' | 'priced' | 'unpriced' | 'photo' | 'no-photo' | 'in-stock' | 'out-of-stock' | 'needs-approval';
 const SHOWS: { value: ShowKey; label: string; pharmacyOnly?: boolean }[] = [
-  { value: 'all', label: 'Show: everything' },
-  { value: 'ready', label: 'Show: ready to approve (photo + price)' },
-  { value: 'live', label: 'Show: customers can see' },
-  { value: 'hidden', label: 'Show: hidden from customers' },
-  { value: 'priced', label: 'Show: with a price' },
-  { value: 'unpriced', label: 'Show: no price yet' },
-  { value: 'photo', label: 'Show: with a photo' },
-  { value: 'no-photo', label: 'Show: no photo yet' },
-  { value: 'in-stock', label: 'Show: in stock' },
-  { value: 'out-of-stock', label: 'Show: out of stock' },
-  { value: 'needs-approval', label: 'Show: awaiting pharmacist', pharmacyOnly: true },
+  { value: 'all', label: 'Everything' },
+  { value: 'ready', label: 'Ready to approve (photo + price)' },
+  { value: 'live', label: 'Customers can see' },
+  { value: 'hidden', label: 'Hidden from customers' },
+  { value: 'priced', label: 'With a price' },
+  { value: 'unpriced', label: 'No price yet' },
+  { value: 'photo', label: 'With a photo' },
+  { value: 'no-photo', label: 'No photo yet' },
+  { value: 'in-stock', label: 'In stock' },
+  { value: 'out-of-stock', label: 'Out of stock' },
+  { value: 'needs-approval', label: 'Awaiting pharmacist', pharmacyOnly: true },
 ];
 /** Lowest price of a product, or null when none is set. */
 const lowestPrice = (p: Product) => {
@@ -117,18 +121,6 @@ const shows = (p: Product, show: ShowKey) => {
   }
 };
 
-/** A column heading that sorts the list when clicked, and again the other way. */
-function SortHead({ label, up, down, sort, setSort, num }: { label: string; up: SortKey; down: SortKey; sort: SortKey; setSort: (s: SortKey) => void; num?: boolean }) {
-  const on = sort === up ? '↑' : sort === down ? '↓' : '';
-  return (
-    <th className={num ? 'num' : undefined} aria-sort={sort === up ? 'ascending' : sort === down ? 'descending' : 'none'}>
-      <button className="sort-head" onClick={() => setSort(sort === up ? down : up)} title={`Sort by ${label.toLowerCase()}`}>
-        {label} <span aria-hidden="true">{on || '↕'}</span>
-      </button>
-    </th>
-  );
-}
-
 /** Lets a manager hide this shop's out-of-stock items from customers, or show them again. */
 function OutOfStockSwitch({ division }: { division: string }) {
   const shop = useLoad(() => get<{ hideOutOfStock: boolean }>(`/divisions/${division}`), [division]);
@@ -154,7 +146,8 @@ export function ProductsPage({ division, title }: { division: string; title: str
   const [q, setQ] = useState(params.get('q') ?? '');
   useEffect(() => setQ(params.get('q') ?? ''), [params]);
   const [category, setCategory] = useState('');
-  const [sort, setSort] = useState<SortKey>('category');
+  const [sort, setSort] = useState<Sort>({ key: 'category', dir: 'asc' });
+  const [page, setPage] = useState(1);
   const [show, setShow] = useState<ShowKey>('all');
   const [editing, setEditing] = useState<Product | null>(null);
   const [adding, setAdding] = useState(false);
@@ -166,7 +159,7 @@ export function ProductsPage({ division, title }: { division: string; title: str
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkReview, setBulkReview] = useState(false);
   const [bulkResult, setBulkResult] = useState<BulkResult | null>(null);
-  const [view, setView] = useState<'list' | 'photos'>('list');
+  const [view, setView] = useState<'list' | 'photos'>(() => (window.matchMedia('(max-width: 820px)').matches ? 'photos' : 'list'));
   const [approving, setApproving] = useState(false);
   const pharmacy = division === 'pharmacy-laboratory';
   const { can } = useAccess();
@@ -183,35 +176,31 @@ export function ProductsPage({ division, title }: { division: string; title: str
   const rows = useMemo(() => {
     const term = q.trim().toLowerCase();
     const order = new Map((categories.data ?? []).map((c, i) => [c.id, i]));
-    return (products.data ?? [])
-      .filter(
-        (p) =>
-          shows(p, show) &&
-          (!category || p.category?.id === category) &&
-          (!term || p.name.toLowerCase().includes(term) || (p.brand ?? '').toLowerCase().includes(term) || p.variants.some((v) => v.sku.toLowerCase().includes(term))),
-      )
-      .sort((a, b) => {
-        const byName = a.name.localeCompare(b.name);
-        // Products with no price always go to the end, whichever way prices are sorted.
-        const price = (dir: number) => {
-          const pa = lowestPrice(a), pb = lowestPrice(b);
-          if (pa === null || pb === null) return pa === pb ? byName : pa === null ? 1 : -1;
-          return (pa - pb) * dir || byName;
-        };
-        switch (sort) {
-          case 'name': return byName;
-          case 'name-desc': return -byName;
-          case 'price': return price(1);
-          case 'price-desc': return price(-1);
-          case 'stock': return stockOf(b) - stockOf(a) || byName;
-          case 'newest': return (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || byName;
-          default: return (order.get(a.category?.id ?? '') ?? 99) - (order.get(b.category?.id ?? '') ?? 99) || byName;
-        }
-      });
+    const found = (products.data ?? []).filter(
+      (p) =>
+        shows(p, show) &&
+        (!category || p.category?.id === category) &&
+        (!term || p.name.toLowerCase().includes(term) || (p.brand ?? '').toLowerCase().includes(term) || p.variants.some((v) => v.sku.toLowerCase().includes(term))),
+    );
+    const value: Record<string, (p: Product) => string | number | null> = {
+      name: (p) => p.name,
+      size: (p) => p.variants[0]?.name ?? null,
+      price: lowestPrice,
+      stock: (p) => Math.min(stockOf(p), 1e12),
+      status: (p) => `${p.inApp?.live ? 0 : 1}${p.status}${p.inApp?.why ?? ''}`,
+      newest: (p) => p.createdAt ?? null,
+      category: (p) => order.get(p.category?.id ?? '') ?? 99,
+    };
+    // By name first, so items that tie stay in alphabetical order.
+    return sortRows(sortRows(found, value.name, 'asc'), value[sort.key], sort.dir);
   }, [products.data, categories.data, q, category, sort, show]);
 
   // Selection follows the list on screen, so a filter or new tab starts clean.
-  useEffect(() => setSelected(new Set()), [division, tab, q, category, show]);
+  useEffect(() => { setSelected(new Set()); setPage(1); }, [division, tab, q, category, show]);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const at = Math.min(page, pages);
+  const shown = rows.slice((at - 1) * PAGE, at * PAGE);
+  const trash = useTrash('product', products.reload);
   const allOn = rows.length > 0 && rows.every((p) => selected.has(p.id));
   const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = () => setSelected(allOn ? new Set() : new Set(rows.map((p) => p.id)));
@@ -268,11 +257,11 @@ export function ProductsPage({ division, title }: { division: string; title: str
         <select style={{ width: 'auto' }} value={show} onChange={(e) => setShow(e.target.value as ShowKey)} aria-label="Show">
           {SHOWS.filter((o) => !o.pharmacyOnly || division === 'pharmacy-laboratory').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <select style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort">
+        <select style={{ width: 'auto' }} value={`${sort.key}:${sort.dir}`} onChange={(e) => { const [key, dir] = e.target.value.split(':'); setSort({ key, dir: dir as Sort['dir'] }); }} aria-label="Sort">
+          {!SORTS.some((o) => o.value === `${sort.key}:${sort.dir}`) && <option value={`${sort.key}:${sort.dir}`}>By {sort.key}</option>}
           {SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <Tabs<'list' | 'photos'> value={view} onChange={setView} options={[{ value: 'list', label: 'List' }, { value: 'photos', label: 'Photos' }]} />
-        <span className="muted small">{rows.length} products</span>
         {readyCount > 0 && show !== 'ready' && (
           <button className="btn sm ready-chip" onClick={() => { setShow('ready'); setView('photos'); }}>{readyCount} ready to approve</button>
         )}
@@ -283,29 +272,11 @@ export function ProductsPage({ division, title }: { division: string; title: str
           <button className="btn sm" onClick={toggleAll}>{allOn ? 'Untick all' : 'Tick all'}</button>
         </div>
       )}
-      {count > 0 && (
-        <div className="bulk-bar" role="region" aria-label="Actions for selected products">
-          <strong>{count} selected</strong>
-          {canShow && <button className="btn sm approve-btn" onClick={() => setApproving(true)}>✓ Approve &amp; show {pharmacy ? 'on the website' : 'to customers'}</button>}
-          <button className="btn sm primary" onClick={() => confirmBulk(`Show ${items} to customers? Each will be confirmed and put on sale. They can only be bought once they also have a price and stock.`, 'PUBLISH', 'Show to customers')}>Show to customers</button>
-          <button className="btn sm" onClick={() => void runBulk('UNPUBLISH')}>Hide from customers</button>
-          <button className="btn sm" onClick={() => void runBulk('ALLOW_PURCHASE')}>Allow purchase</button>
-          <button className="btn sm" onClick={() => void runBulk('BLOCK_PURCHASE')}>Block purchase</button>
-          <button className="btn sm" onClick={() => void runBulk('MARK_IN_STOCK')}>Mark in stock</button>
-          <button className="btn sm" onClick={() => void runBulk('MARK_OUT_OF_STOCK')}>Mark out of stock</button>
-          <button className="btn sm" onClick={() => void runBulk('USE_LIVE_COUNT')}>Use live count</button>
-          {canApprove && <button className="btn sm" onClick={() => setBulkReview(true)}>Pharmacist approve</button>}
-          {tab === 'ARCHIVED'
-            ? <button className="btn sm" onClick={() => void runBulk('RESTORE')}>Restore</button>
-            : <button className="btn sm danger" onClick={() => confirmBulk(`Remove ${items} from sale? You can restore them from the Archived tab.`, 'ARCHIVE', 'Remove from sale')}>Remove from sale</button>}
-          <button className="btn sm link" onClick={() => setSelected(new Set())}>Clear</button>
-        </div>
-      )}
       <Loading error={products.error} loading={products.loading && !products.data} />
       {products.data && view === 'photos' && (
         <div className="photo-grid">
           {rows.length === 0 && <div className="card empty" style={{ gridColumn: '1 / -1', padding: 24 }}>No products here.</div>}
-          {rows.map((p) => {
+          {shown.map((p) => {
             const price = lowestPrice(p);
             return (
               <article key={p.id} className={`photo-card${selected.has(p.id) ? ' on' : ''}`}>
@@ -322,6 +293,7 @@ export function ProductsPage({ division, title }: { division: string; title: str
                 <div className="photo-actions">
                   <button className="btn sm" onClick={() => setEditing(p)}>Edit</button>
                   <button className="btn sm" onClick={() => setPhotosFor(p.id)}>Photos</button>
+                  <button className="icon-del" title="Delete" aria-label={`Delete ${p.name}`} onClick={() => void trash([p.id], p.name)}><Trash2 size={15} aria-hidden="true" /></button>
                 </div>
               </article>
             );
@@ -333,21 +305,21 @@ export function ProductsPage({ division, title }: { division: string; title: str
           <table>
             <thead>
               <tr>
-                <th style={{ width: 34 }}><input type="checkbox" className="row-check" aria-label="Select all products shown" title="Select all" checked={allOn} onChange={toggleAll} /></th>
+                <th style={{ width: 34 }}><Check checked={allOn} some={count > 0} label="Select every product listed" onChange={toggleAll} /></th>
                 <th style={{ width: 52 }}></th>
-                <SortHead label="Product" up="name" down="name-desc" sort={sort} setSort={setSort} />
-                <th>Size / pack</th>
-                <SortHead label="Price" up="price" down="price-desc" sort={sort} setSort={setSort} num />
-                <SortHead label="In stock" up="stock" down="stock" sort={sort} setSort={setSort} num />
-                <th>Status</th>
+                <SortTh label="Product" k="name" sort={sort} onSort={setSort} />
+                <SortTh label="Size / pack" k="size" sort={sort} onSort={setSort} />
+                <SortTh label="Price" k="price" sort={sort} onSort={setSort} num />
+                <SortTh label="In stock" k="stock" first="desc" sort={sort} onSort={setSort} num />
+                <SortTh label="Status" k="status" sort={sort} onSort={setSort} />
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={8} className="empty">No products here.</td></tr>}
-              {rows.map((p) =>
+              {shown.map((p) =>
                 (p.variants.length ? p.variants : [null]).map((v, i) => (
-                  <tr key={`${p.id}-${v?.id ?? 'none'}`}>
+                  <tr key={`${p.id}-${v?.id ?? 'none'}`} className={selected.has(p.id) ? 'on' : undefined}>
                     {i === 0 && (
                       <>
                         <td rowSpan={Math.max(1, p.variants.length)}><input type="checkbox" className="row-check" aria-label={`Select ${p.name}`} checked={selected.has(p.id)} onChange={() => toggle(p.id)} /></td>
@@ -376,11 +348,8 @@ export function ProductsPage({ division, title }: { division: string; title: str
                             <button className="btn sm" onClick={() => setEditing(p)}>Edit</button>
                             <button className="btn sm" onClick={() => setPhotosFor(p.id)}>Photos</button>
                             {p.prescriptionStatus && canApprove && <button className="btn sm primary" onClick={() => setReviewing(p)}>Review</button>}
-                            {p.status === 'ARCHIVED' ? (
-                              <button className="btn sm" onClick={() => void setStatus(p, 'ACTIVE')}>Restore</button>
-                            ) : (
-                              <button className="btn sm danger" onClick={() => ask(`Remove "${p.name}" from sale? Customers will no longer see it. You can restore it from the Archived tab.`, () => void setStatus(p, 'ARCHIVED'), 'Remove from sale')}>Remove</button>
-                            )}
+                            {p.status === 'ARCHIVED' && <button className="btn sm" onClick={() => void setStatus(p, 'ACTIVE')}>Put back on sale</button>}
+                            <button className="icon-del" title="Delete" aria-label={`Delete ${p.name}`} onClick={() => void trash([p.id], p.name)}><Trash2 size={15} aria-hidden="true" /></button>
                           </div>
                         </td>
                       </>
@@ -392,6 +361,25 @@ export function ProductsPage({ division, title }: { division: string; title: str
           </table>
         </div>
       )}
+      {products.data && rows.length > 0 && <Pager page={at} pages={pages} onPage={(n) => { setPage(n); window.scrollTo({ top: 0 }); }} from={(at - 1) * PAGE + 1} to={Math.min(rows.length, at * PAGE)} total={rows.length} noun="products" />}
+      <SelectionBar count={count} onClear={() => setSelected(new Set())} label="Actions for selected products">
+        {canShow && <button className="btn sm approve-btn" onClick={() => setApproving(true)}>Approve and show</button>}
+        {tab === 'ARCHIVED'
+          ? <button className="btn sm" onClick={() => void runBulk('RESTORE')}>Put back on sale</button>
+          : <button className="btn sm" onClick={() => confirmBulk(`Show ${items} to customers? Each will be confirmed and put on sale. They can only be bought once they also have a price and stock.`, 'PUBLISH', 'Show to customers')}>Show</button>}
+        <button className="btn sm" onClick={() => void runBulk('UNPUBLISH')}>Hide</button>
+        <select aria-label="More changes" value="" onChange={(e) => (e.target.value === 'REVIEW' ? setBulkReview(true) : void runBulk(e.target.value))}>
+          <option value="" disabled>More…</option>
+          <option value="MARK_IN_STOCK">Mark in stock</option>
+          <option value="MARK_OUT_OF_STOCK">Mark out of stock</option>
+          <option value="USE_LIVE_COUNT">Use the stock count</option>
+          <option value="ALLOW_PURCHASE">Allow purchase</option>
+          <option value="BLOCK_PURCHASE">Block purchase</option>
+          {canApprove && <option value="REVIEW">Pharmacist approval</option>}
+          {tab !== 'ARCHIVED' && <option value="ARCHIVE">Move to archive</option>}
+        </select>
+        <button className="btn sm danger" onClick={() => void trash([...selected], items).then(() => setSelected(new Set()))}>Delete {items}</button>
+      </SelectionBar>
       {dialog}
       {bulkReview && <BulkPharmacyReview count={count} onClose={() => setBulkReview(false)} onApprove={(status) => { setBulkReview(false); void runBulk('PHARMACY_APPROVE', status); }} />}
       {bulkResult && <BulkResultDialog result={bulkResult} onClose={() => setBulkResult(null)} />}
