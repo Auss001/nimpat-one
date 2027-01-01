@@ -211,12 +211,14 @@ textarea { min-height: 80px; resize: vertical; }
 .pill.orange { background: var(--brand-soft); color: var(--brand-strong); }
 
 /* ---------------------------------------------------------------- modal & toast */
-.overlay { position: fixed; inset: 0; background: rgba(16, 26, 51, .42); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 50; overflow-y: auto; }
-.modal { width: 100%; max-width: 640px; background: var(--surface); border-radius: 22px; box-shadow: 0 24px 70px rgba(16, 26, 51, .28); }
+.overlay { position: fixed; inset: 0; background: rgba(16, 26, 51, .42); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 16px; z-index: 50; overflow-y: auto; }
+/* The window never grows past the screen: its middle scrolls, and the title and the Save row stay in view. */
+.modal { display: flex; flex-direction: column; max-height: 92vh; max-height: 92dvh; width: 100%; max-width: 640px; background: var(--surface); border-radius: 22px; box-shadow: 0 24px 70px rgba(16, 26, 51, .28); }
 .modal.wide { max-width: 860px; }
-.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid var(--border); }
-.modal-body { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.modal-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid var(--border); }
+.modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+.modal-body > * { flex-shrink: 0; }
+.modal-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 .toasts { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
 .toast { background: var(--text); color: #fff; padding: 10px 16px; border-radius: 14px; box-shadow: var(--shadow); max-width: 380px; }
 .toast.error { background: var(--danger); }

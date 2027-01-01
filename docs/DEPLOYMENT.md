@@ -89,7 +89,7 @@ gcloud scheduler jobs create http nimpat-one-reconcile-$ENV --location=$REGION -
 
 ## Paystack webhook
 
-In the Paystack dashboard (test mode) → Settings → API Keys & Webhooks, set the
+In the Paystack dashboard (test and live each have their own) → Settings → API Keys & Webhooks, set the
 webhook URL to `https://<api-domain>/api/v1/payments/webhooks/paystack`.
 Optionally restrict to Paystack's published IPs with
 `PAYSTACK_WEBHOOK_IP_ALLOWLIST` (comma-separated); signatures are always
@@ -132,20 +132,19 @@ API keeps logging emails instead of sending them. For local testing, a key may g
 
 ## Paystack test and live mode
 
-The API runs in Paystack **test** mode unless a release is started with `PAYSTACK_MODE=live`. Each mode reads its own
+Releases run Paystack **live** (since 1 January 2027) unless started with `PAYSTACK_MODE=test`. Each mode reads its own
 secret, and the key must match the mode or the API refuses to start:
 
 | Mode | Secret in Secret Manager | Key must start with |
 |---|---|---|
-| test (default) | `nimpat-one-paystack-secret` | `sk_test_` |
-| live | `nimpat-one-paystack-live-secret` | `sk_live_` |
+| test | `nimpat-one-paystack-secret` | `sk_test_` |
+| live (default) | `nimpat-one-paystack-live-secret` | `sk_live_` |
 
 Live mode is refused on any machine that is not production, so local development always stays in test mode. The API is
-given access to the live secret only by a live release. Switch to live only after the test-mode payment run, webhook
-signature check and transaction verification have passed:
+given access to the live secret only by a live release. To go back to test mode:
 
 ```bash
-PAYSTACK_MODE=live PROJECT=gen-lang-client-0983782546 ./deploy/cloud-run.sh release
+PAYSTACK_MODE=test PROJECT=gen-lang-client-0983782546 ./deploy/cloud-run.sh release
 ```
 
 Webhook URL for the Paystack dashboard (test and live): `https://nimpat-one-api-170221639175.europe-west1.run.app/api/v1/payments/webhooks/paystack`

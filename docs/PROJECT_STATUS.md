@@ -73,7 +73,7 @@ The first commit is on `main`. **No remote, so nothing has been pushed.** Secret
 
 ## Mobile apps
 
-- Paystack is still in test mode, so real cards are refused.
+- Paystack is live since 1 January 2027, so real cards are charged.
 - App stores restrict alcohol and medicines, so check their rules for these categories before submitting.
 
 ## Pharmacy limits

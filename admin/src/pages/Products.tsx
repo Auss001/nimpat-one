@@ -545,7 +545,15 @@ function ProductForm({
   );
 
   const update = (i: number, patchV: Partial<(typeof variants)[number]>) => setVariants((vs) => vs.map((v, j) => (j === i ? { ...v, ...patchV } : v)));
-  const valid = name.trim().length >= 2 && variants.every((v) => v.name.trim() && (v.id || /^[A-Z0-9][A-Z0-9-]{1,47}$/.test(v.sku)));
+  // What still stops the product from being saved, shown beside the Save button.
+  const missing = [
+    name.trim().length < 2 && 'a product name',
+    variants.some((v) => !v.name.trim()) && 'a size / pack name',
+    variants.some((v) => !v.id && v.sku.trim() && !/^[A-Z0-9][A-Z0-9-]{1,47}$/.test(v.sku.trim())) && 'a SKU with only letters, numbers and dashes (or leave it blank)',
+  ].filter(Boolean);
+  const valid = missing.length === 0;
+  // Staff rarely have a SKU to hand, so a blank one is made from the product name.
+  const skuFor = (v: { sku: string }, i: number) => v.sku.trim() || `NMP-${slugify(name).toUpperCase().slice(0, 28).replace(/-$/, '') || 'ITEM'}-${Date.now().toString(36).toUpperCase()}${i}`;
 
   const save = () =>
     run(async () => {
@@ -564,19 +572,19 @@ function ProductForm({
           division,
           slug: `${slugify(name)}-${Date.now().toString(36)}`,
           status,
-          variants: variants.map((v) => ({ sku: v.sku, name: v.name.trim(), unitPriceMinor: v.price })),
+          variants: variants.map((v, i) => ({ sku: skuFor(v, i), name: v.name.trim(), unitPriceMinor: v.price })),
           images: imageUrl.trim() ? [{ url: imageUrl.trim(), altText: name.trim() }] : undefined,
         });
         return;
       }
-      for (const v of variants) {
+      for (const [i, v] of variants.entries()) {
         if (v.id) {
           const before = product.variants.find((x) => x.id === v.id)!;
           if (before.name !== v.name || before.unitPriceMinor !== v.price || before.isActive !== v.isActive) {
             await patch(`/admin/catalog/variants/${v.id}`, { name: v.name.trim(), unitPriceMinor: v.price, isActive: v.isActive });
           }
         } else {
-          await post(`/admin/catalog/products/${product.id}/variants`, { sku: v.sku, name: v.name.trim(), unitPriceMinor: v.price });
+          await post(`/admin/catalog/products/${product.id}/variants`, { sku: skuFor(v, i), name: v.name.trim(), unitPriceMinor: v.price });
         }
       }
       if (imageUrl.trim()) await post(`/admin/catalog/products/${product.id}/images`, { url: imageUrl.trim(), altText: name.trim() });
@@ -590,6 +598,7 @@ function ProductForm({
       wide
       footer={
         <>
+          {!valid && <span className="muted small" role="status" style={{ marginRight: 'auto' }}>To save, add {missing.join(' and ')}.</span>}
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn primary" disabled={!valid || busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
         </>
@@ -651,7 +660,7 @@ function ProductForm({
                 <td><input value={v.name} onChange={(e) => update(i, { name: e.target.value })} placeholder="e.g. Pack of 12 (75cl)" /></td>
                 <td>
                   {v.id ? <span className="mono">{v.sku}</span> : (
-                    <input value={v.sku} onChange={(e) => update(i, { sku: e.target.value.toUpperCase() })} placeholder="NMP-WTR-010" />
+                    <input value={v.sku} onChange={(e) => update(i, { sku: e.target.value.toUpperCase() })} placeholder="Blank = made for you" />
                   )}
                 </td>
                 <td style={{ width: 150 }}><MoneyInput value={v.price} onChange={(p) => update(i, { price: p })} /></td>

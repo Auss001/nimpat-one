@@ -209,9 +209,9 @@ release() {
     gcloud secrets add-iam-policy-binding nimpat-one-resend-api-key --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
   fi
 
-  # Paystack: test unless the release is run with PAYSTACK_MODE=live. Each mode reads only its own secret,
+  # Paystack: live since 1 January 2027; PAYSTACK_MODE=test puts a release back in test mode. Each mode reads only its own secret,
   # and the API is given access to the live secret only when live is chosen.
-  local pay_mode="${PAYSTACK_MODE:-test}" pay_secret=nimpat-one-paystack-secret
+  local pay_mode="${PAYSTACK_MODE:-live}" pay_secret=nimpat-one-paystack-secret
   if [ "$pay_mode" = live ]; then
     pay_secret=nimpat-one-paystack-live-secret
     gcloud secrets add-iam-policy-binding "$pay_secret" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor --condition=None >/dev/null
